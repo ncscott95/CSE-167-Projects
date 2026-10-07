@@ -160,12 +160,12 @@ bool draw_polyline_fill(float2 q,
             continue;
         }
 
-        float t = (qy - p0y) / (p1y - p0y);
-        if (t < 0 || t > 1) {
-            // invalid t
+        if ((qy < p0y && qy < p1y) || (qy > p0y && qy > p1y)) {
+            // qy outside of p0 and p1
             continue;
         }
 
+        float t = (qy - p0y) / (p1y - p0y);
         float s = p0x + t * (p1x - p0x) - qx;
         if (s < 0) {
             // invalid s
