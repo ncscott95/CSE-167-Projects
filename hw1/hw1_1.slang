@@ -11,6 +11,9 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
         return;
     }
 
-    image[tid] = float4(1.0);
-    // TODO: your code here
+    image[tid] = float4(0.5, 0.5, 0.5, 1.0);
+    uint2 tidFlipped = uint2(tid.x, height - tid.y);
+    if (length(tidFlipped - center) < radius) {
+        image[tid] = float4(color, 1.0);
+    }
 }
