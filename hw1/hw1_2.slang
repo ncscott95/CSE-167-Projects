@@ -18,6 +18,7 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
         return;
     }
 
+    image[tid] = float4(1.0);
     // TODO: your code here
     if (StrokeColor(tid, polyline, num_polyline, is_closed, use_stroke_color, stroke_width, height)) {
         image[tid] = float4(stroke_color, 1.0);

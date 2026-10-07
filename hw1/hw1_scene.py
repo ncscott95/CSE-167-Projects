@@ -188,15 +188,70 @@ def compose_transformation(transforms):
     """
 
     F = np.eye(3, dtype=np.float32)
+    transform_mat = np.eye(3)
 
     for transform in transforms:
-        pass
-        # TODO: your code here
+        if 'scale' in transform:
+            transform_mat = [[transform['scale'][0], 0, 0],
+                             [0, transform['scale'][1], 0],
+                             [0, 0, 1]]
+        if 'shear_x' in transform:
+            transform_mat = [[1, transform['shear_x'][0], 0],
+                             [0, 1, 0],
+                             [0, 0, 1]]
+        if 'shear_y' in transform:
+            transform_mat = [[1, 0, 0],
+                             [transform['shear_y'][0], 1, 0],
+                             [0, 0, 1]]
+        if 'rotate' in transform:
+            rad_rot = math.radians(transform['rotate'][0])
+            transform_mat = [[math.cos(rad_rot), -math.sin(rad_rot) , 0],
+                             [math.sin(rad_rot), math.cos(rad_rot), 0],
+                             [0, 0, 1]]
+        if 'translate' in transform:
+            transform_mat = [[1, 0, transform['translate'][0]],
+                             [0, 1, transform['translate'][1]],
+                             [0, 0, 1]]
+        F = transform_mat @ F
 
     return F
 
 def interpolate_transformation(transform_keyframes, t):
     # TODO: your code here
+    current_frame_index = 0
+
+    for i in range(len(transform_keyframes)):
+        if i == len(transform_keyframes) - 1:
+            return transform_keyframes[i]['transform']
+        
+        current_frame_index = i
+        if t < transform_keyframes[i+1]['time']:
+            break
+    
+    current_frame = transform_keyframes[current_frame_index]
+    next_frame = transform_keyframes[current_frame_index + 1]
+
+    start_time = current_frame['time']
+    end_time = next_frame['time']
+
+    new_transform = []
+    for i in range(len(current_frame['transform'])):
+        transform_component = current_frame['transform'][i]
+        next_transform_component = next_frame['transform'][i]
+        if 'scale' in transform_component:
+            new_transform.append({'scale': [np.interp(t, [start_time, end_time], [transform_component['scale'][0], next_transform_component['scale'][0]]),
+                                            np.interp(t, [start_time, end_time], [transform_component['scale'][1], next_transform_component['scale'][1]])]})
+        if 'shear_x' in transform_component:
+            new_transform.append({'shear_x': [np.interp(t, [start_time, end_time], [transform_component['shear_x'][0], next_transform_component['shear_x'][0]])]})
+        if 'shear_y' in transform_component:
+            new_transform.append({'shear_y': [np.interp(t, [start_time, end_time], [transform_component['shear_y'][0], next_transform_component['shear_y'][0]])]})
+        if 'rotate' in transform_component:
+            new_transform.append({'rotate': [np.interp(t, [start_time, end_time], [transform_component['rotate'][0], next_transform_component['rotate'][0]])]})
+        if 'translate' in transform_component:
+            new_transform.append({'translate': [np.interp(t, [start_time, end_time], [transform_component['translate'][0], next_transform_component['translate'][0]]),
+                                                np.interp(t, [start_time, end_time], [transform_component['translate'][1], next_transform_component['translate'][1]])]})
+
+    return new_transform
 
     # Should never happen?
     assert False

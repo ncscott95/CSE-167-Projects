@@ -20,6 +20,7 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
 
     uint2 q = uint2(tid.x, height - tid.y);
 
+    image[tid] = float4(1.0);
     // TODO: your code here
     bool drawBg = true;
     for (int i = 0; i < num_shapes; i++) {
