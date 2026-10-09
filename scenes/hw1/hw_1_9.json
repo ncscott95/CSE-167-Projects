@@ -1,0 +1,72 @@
+{
+    "resolution": [600, 650],
+    "background": [
+        0.29, 0.29, 0.29
+    ],
+    "objects": [
+        {
+            "type": "circle",
+            "fill_rgba": [0, 0, 0, 1.0],
+            "transform": [
+                {"scale": [12, 25]},
+                {"rotate": [25]},
+                {"translate": [280, 225]}
+            ]
+        },
+        {
+            "type": "circle",
+            "fill_rgba": [0, 0, 0, 1.0],
+            "transform": [
+                {"scale": [12, 25]},
+                {"rotate": [-25]},
+                {"translate": [320, 225]}
+            ]
+        },
+        {
+        "type": "quadratic_bezier",
+        "points": [
+            200, 500,
+            300, 170,
+            400, 500,
+            300, -150
+        ],
+        "closed": true,
+        "fill_rgba": [1.0, 1.0, 1.0, 1.0],
+        "stroke_rgba": [0.0, 0.0, 0.0, 1.0],
+        "stroke_width": 4
+        },
+        {
+            "type": "triangle",
+            "p0": [300, 250],
+            "p1": [150, -50],
+            "p2": [450, -50],
+            "fill_rgba": [0.5, 0.1, 0.15, 1],
+            "stroke_rgba": [0.0, 0.0, 0.0, 1.0],
+            "stroke_width": 4
+        },
+        {
+            "type": "circle",
+            "fill_rgba": [0.85, 0.45, 0.1, 0.75],
+            "transform": [
+                {"scale": [700, 700]},
+                {"translate": [300, -300]}
+            ]
+        },
+        {
+            "type": "circle",
+            "fill_rgba": [0.85, 0.35, 0.1, 0.75],
+            "transform": [
+                {"scale": [700, 700]},
+                {"translate": [300, -200]}
+            ]
+        },
+        {
+            "type": "circle",
+            "fill_rgba": [0.85, 0.25, 0.1, 0.75],
+            "transform": [
+                {"scale": [700, 700]},
+                {"translate": [300, -100]}
+            ]
+        }
+    ]
+}

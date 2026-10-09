@@ -50,7 +50,7 @@ bool StrokeColor(uint2 tid,
         p0 = polyline[i];
         p1 = polyline[(i + 1) % num_polyline];
 
-        float2 q = float2(tid.x, height - tid.y);
+        float2 q = float2(tid.x + 0.5, height - tid.y + 0.5);
         float l = dot(p1 - p0, q - p0) / length(p1 - p0);
         float2 qPrime = p0 + l * ((p1 - p0) / length(p1 - p0));
 
@@ -74,9 +74,9 @@ bool FillColor(uint2 tid,
         return false;
     }
 
-    uint qx, qy;
-    qx = tid.x;
-    qy = height - tid.y;
+    float qx, qy;
+    qx = tid.x + 0.5;
+    qy = height - tid.y + 0.5;
 
     int lineCount = 0;
 

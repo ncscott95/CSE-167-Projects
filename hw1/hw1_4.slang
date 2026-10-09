@@ -18,7 +18,7 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
         return;
     }
 
-    uint2 q = uint2(tid.x, height - tid.y);
+    float2 q = float2(tid.x + 0.5, height - tid.y + 0.5);
 
     image[tid] = float4(1.0);
     // TODO: your code here

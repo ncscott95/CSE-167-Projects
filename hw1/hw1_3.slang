@@ -18,7 +18,7 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
         return;
     }
 
-    uint2 q = uint2(tid.x, height - tid.y);
+    float2 q = float2(tid.x + 0.5, height - tid.y + 0.5);
 
     image[tid] = float4(1.0);
     // TODO: your code here
@@ -41,7 +41,7 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
     }
 }
 
-bool draw_circle(uint2 tid, uint2 q, Shape shape, StructuredBuffer<Circle> circles, RWTexture2D<float4> image) {
+bool draw_circle(uint2 tid, float2 q, Shape shape, StructuredBuffer<Circle> circles, RWTexture2D<float4> image) {
     Circle circle = circles[shape.index];
     if (shape.use_stroke &&
         length(q - circle.center) < circle.radius + shape.stroke_width / 2 &&
@@ -58,7 +58,7 @@ bool draw_circle(uint2 tid, uint2 q, Shape shape, StructuredBuffer<Circle> circl
 }
 
 bool draw_polyline(uint2 tid,
-                   uint2 q,
+                   float2 q,
                    Shape shape,
                    StructuredBuffer<Polyline> polylines,
                    StructuredBuffer<float2> points,
@@ -76,7 +76,7 @@ bool draw_polyline(uint2 tid,
     return false;
 }
 
-bool draw_polyline_stroke(uint2 q,
+bool draw_polyline_stroke(float2 q,
                           Polyline polyline,
                           StructuredBuffer<float2> points,
                           uniform bool is_closed,
@@ -112,7 +112,7 @@ bool draw_polyline_stroke(uint2 q,
     return false;
 }
 
-bool draw_polyline_fill(uint2 q,
+bool draw_polyline_fill(float2 q,
                         Polyline polyline,
                         StructuredBuffer<float2> points,
                         uniform bool is_closed,
@@ -122,7 +122,7 @@ bool draw_polyline_fill(uint2 q,
         return false;
     }
 
-    uint qx, qy;
+    float qx, qy;
     qx = q.x;
     qy = q.y;
 
