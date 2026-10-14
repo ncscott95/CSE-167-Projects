@@ -20,16 +20,20 @@ def hw2_1(args):
     def to_screen(p):
         # HW2.1: implement this
         # access "s" using args.s
-        # -1 * p.x / p.z, -1 * p.y / p.z
-        return (0.0, 0.0)
+        s = args.s
+        camera_space = (-1 * p[0] / p[2], -1 * p[1] / p[2])
+        camera_space = (camera_space[0] + s * a, camera_space[1] - s)
+        camera_space = (camera_space[0], camera_space[1] * -1)
+        camera_space = (camera_space[0] * img.width / (2 * s * a), camera_space[1] * img.height / (2 * s))
+        return camera_space
 
     sp0 = to_screen(args.p0)
     sp1 = to_screen(args.p1)
     sp2 = to_screen(args.p2)
 
     # HW2.1: implement this
-    aabb_min = (0, 0)
-    aabb_max = (10, 10)
+    aabb_min = (math.floor(min(sp0[0], sp1[0], sp2[0])), math.floor(min(sp0[1], sp1[1], sp2[1])))
+    aabb_max = (math.ceil(max(sp0[0], sp1[0], sp2[0])), math.ceil(max(sp0[1], sp1[1], sp2[1])))
 
     vars = {'sp0': sp0,
             'sp1': sp1,
@@ -80,7 +84,12 @@ def hw2_2(args):
 
     def to_screen(p):
         # HW2.2: implement this (basically the same as HW2.1)
-        return (0.0, 0.0)
+        s = args.s
+        camera_space = (-1 * p[0] / p[2], -1 * p[1] / p[2])
+        camera_space = (camera_space[0] + s * a, camera_space[1] - s)
+        camera_space = (camera_space[0], camera_space[1] * -1)
+        camera_space = (camera_space[0] * args.width / (2 * s * a), camera_space[1] * args.height / (2 * s))
+        return camera_space
 
     # splat the triangles onto the screen
     screen_vertices = [to_screen(mesh.vertices[vid, :]) for vid in range(mesh.vertices.shape[0])]
@@ -105,6 +114,21 @@ def hw2_2(args):
             # aabb_min & aabb_max like in 2.1
             # c0, c1, c2 from mesh.vertex_colors
             # use mesh.faces[tri_id] to obtain the vertex indices
+
+            sp0 = screen_vertices[mesh.faces[tri_id][0]]
+            sp1 = screen_vertices[mesh.faces[tri_id][1]]
+            sp2 = screen_vertices[mesh.faces[tri_id][2]]
+
+            inv_depth0 = mesh.vertices[mesh.faces[tri_id][0]][2] * -1
+            inv_depth1 = mesh.vertices[mesh.faces[tri_id][1]][2] * -1
+            inv_depth2 = mesh.vertices[mesh.faces[tri_id][2]][2] * -1
+
+            aabb_min = (math.floor(min(sp0[0], sp1[0], sp2[0])), math.floor(min(sp0[1], sp1[1], sp2[1])))
+            aabb_max = (math.ceil(max(sp0[0], sp1[0], sp2[0])), math.ceil(max(sp0[1], sp1[1], sp2[1])))
+
+            c0 = mesh.vertex_colors[mesh.faces[tri_id][0]]
+            c1 = mesh.vertex_colors[mesh.faces[tri_id][1]]
+            c2 = mesh.vertex_colors[mesh.faces[tri_id][2]]
 
             if aabb_min[0] > aabb_max[0] or aabb_min[1] > aabb_max[1]:
                 continue

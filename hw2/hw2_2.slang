@@ -22,7 +22,67 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
         return;
     }
 
-    // TODO: HW 2.1
+    // TODO: HW 2.2
 
-    color_image[ipixel] = float4(float3(0.0), 1.0);
+    // color_image[ipixel] = float4(float3(0.0), 1.0);
+    float2 q = float2(ipixel.x + 0.5, ipixel.y + 0.5);
+    float3 p = screen_to_camera(q, s, a, width, height);
+    // float3 p = 0;
+    float[3] b_prime;
+    float3[3] points = { screen_to_camera(sp0, s, a, width, height),
+                         screen_to_camera(sp1, s, a, width, height),
+                         screen_to_camera(sp2, s, a, width, height) };
+    // float3[3] points = { float3(sp0, -1), float3(sp1, -1), float3(sp2, -1) };
+    float tri_area = get_tri_area(points);
+    for (int i = 0; i < 3; i++) {
+        float3[3] subtri_points = { p, points[(i + 1) % 3], points[(i + 2) % 3] };
+        b_prime[i] = get_tri_area(subtri_points) / tri_area;
+    }
+
+    float[3] inv_depths = { inv_depth0, inv_depth1, inv_depth2 };
+    float[3] b_over_z;
+    float denom = 0.0;
+    for (int i = 0; i < 3; i++) {
+        b_over_z[i] = b_prime[i] / inv_depths[i];
+        denom += b_over_z[i];
+    }
+
+    float[3] b;
+    for (int i = 0; i < 3; i++) {
+        b[i] = b_over_z[i] / denom;
+        // color_image[ipixel] = float4(1.0, 0.0, 0.0, 1.0);
+        if (b[i] < 0 || b[i] > 1) {
+            return;
+        }
+    }
+
+    float depth = 0.0;
+    for (int i = 0; i < 3; i++) {
+        depth += inv_depths[i] * b[i];
+    }
+
+    if (depth < depth_image[ipixel]) {
+        depth_image[ipixel] = depth;
+        float3[3] vertex_colors = { c0, c1, c2 };
+        color_image[ipixel] = float4(calculate_color(vertex_colors, b), 1.0);
+    }
+}
+
+float3 screen_to_camera(float2 p, float s, float a, uint w, uint h) {
+    float2 pc = p;
+    pc *= float2(2 * s * a / w, -2 * s / h);
+    pc -= float2(s * a, -s);
+    return float3(pc, -1);
+}
+
+float get_tri_area(float3[3] vertices) {
+    return 0.5 * length(cross(vertices[1] - vertices[0], vertices[2] - vertices[0]));
+}
+
+float3 calculate_color(float3[3] vertex_colors, float[3] b) {
+    float3 final_color = float3(0.0);
+    for (int i = 0; i < 3; i++) {
+        final_color += vertex_colors[i] * b[i];
+    }
+    return final_color;
 }
