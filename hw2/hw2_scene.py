@@ -185,10 +185,51 @@ def compose_transformations(transformations):
         Given a list of transformations, compose them into a matrix.
     """
     F = np.eye(4, dtype=np.float32)
+    # print("F before:\n", F)
 
     for transform in transformations:
-        pass
-        # HW 2.3 TODO: your code here
+        if 'scale' in transform:
+            transform_mat = [[transform['scale'][0], 0, 0, 0],
+                             [0, transform['scale'][1], 0, 0],
+                             [0, 0, transform['scale'][2], 0],
+                             [0, 0, 0, 1]]
+        if 'rotate_x' in transform:
+            rad_rot = math.radians(transform['rotate_x'][0])
+            transform_mat = [[1, 0, 0, 0],
+                             [0, math.cos(rad_rot), -math.sin(rad_rot), 0],
+                             [0, math.sin(rad_rot), math.cos(rad_rot), 0],
+                             [0, 0, 0, 1]]
+        if 'rotate_y' in transform:
+            rad_rot = math.radians(transform['rotate_y'][0])
+            transform_mat = [[math.cos(rad_rot), 0, math.sin(rad_rot), 0],
+                             [0, 1, 0, 0],
+                             [-math.sin(rad_rot), 0, math.cos(rad_rot), 0],
+                             [0, 0, 0, 1]]
+        if 'rotate_z' in transform:
+            rad_rot = math.radians(transform['rotate_z'][0])
+            transform_mat = [[math.cos(rad_rot), -math.sin(rad_rot), 0, 0],
+                             [math.sin(rad_rot), math.cos(rad_rot), 0, 0],
+                             [0, 0, 1, 0],
+                             [0, 0, 0, 1]]
+        if 'translate' in transform:
+            transform_mat = [[1, 0, 0, transform['translate'][0]],
+                             [0, 1, 0, transform['translate'][1]],
+                             [0, 0, 1, transform['translate'][2]],
+                             [0, 0, 0, 1]]
+        if 'lookat' in transform:
+            p = np.array(transform['lookat']['position'])
+            t = np.array(transform['lookat']['target'])
+            u = np.array(transform['lookat']['up'])
+            d = (t-p) / np.linalg.norm(t-p)
+            r = np.linalg.cross(d, u) / np.linalg.norm(np.linalg.cross(d, u))
+            u_prime = np.linalg.cross(r, d)
+            transform_mat = [[r[0], u_prime[0], -d[0], p[0]],
+                             [r[1], u_prime[1], -d[1], p[1]],
+                             [r[2], u_prime[2], -d[2], p[2]],
+                             [0, 0, 0, 1]]
+            # print("transform_mat:\n", transform_mat)
+        F = transform_mat @ F
+        # print("F after:\n", F)
 
     return F
 

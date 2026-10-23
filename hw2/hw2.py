@@ -183,20 +183,30 @@ def hw2_3(args):
     a = width / height
 
     # HW 2.3: implement this
+    s = camera.s
+
     # change np.zeros into the right matrices
-    projection = np.zeros((4, 4), dtype=np.float32)
-    camera_to_screen = np.zeros((4, 4), dtype=np.float32)
+    projection = np.array([[1, 0, 0, 0],
+                           [0, 1, 0, 0],
+                           [0, 0, 0, 1],
+                           [0, 0, -1, 0]])
+    projection_to_screen = np.array([[width/(2*s*a), 0, 0, width/2],
+                                     [0, -height/(2*s), 0, height/2],
+                                     [0, 0, 1, 0],
+                                     [0, 0, 0, 1]])
+    camera_to_screen = projection_to_screen @ projection
     # use camera.cam_to_world
-    view_matrix = np.zeros((4, 4), dtype=np.float32)
-    world_to_screen = np.zeros((4, 4), dtype=np.float32)
+    view_matrix = np.linalg.inv(camera.cam_to_world)
+    world_to_screen = camera_to_screen @ view_matrix
     
     screen_vertices_list = []
     inv_depth_list = []
+
     for mesh in scene.meshes:
         # HW 2.3: implement this
         # change np.zeros into the right matrix
         # use mesh.model_matrix
-        MVP = np.zeros((4, 4), dtype=np.float32)
+        MVP = world_to_screen @ mesh.model_matrix
         ones = np.ones((mesh.vertices.shape[0], 1), dtype=mesh.vertices.dtype)
         vertices = np.concatenate(
             [mesh.vertices, ones],
@@ -207,10 +217,14 @@ def hw2_3(args):
         # (screen_x, screen_y, inverse_depth).
         # inverse_depth should be positive
         # ---
-        # HW 2.3: your code here
+        for i in range(len(vertices)):
+            vertices[i] = MVP @ vertices[i]
+            vertices[i] /= vertices[i][3]
         # ---
         inv_depth_list.append(np.ascontiguousarray(vertices[:, 2]))
         screen_vertices_list.append(np.ascontiguousarray(vertices[:, :2]))
+        print(inv_depth_list)
+        print(screen_vertices_list)
 
     def render(command_encoder, vars, img):
         # Clear color buffer
@@ -233,6 +247,20 @@ def hw2_3(args):
             for tri_id in range(mesh.faces.shape[0]):
                 # HW 2.3: implement this
                 # (basically the same as HW 2.2)
+                sp0 = screen_vertices[mesh.faces[tri_id][0]]
+                sp1 = screen_vertices[mesh.faces[tri_id][1]]
+                sp2 = screen_vertices[mesh.faces[tri_id][2]]
+    
+                inv_depth0 = 1/inv_depth[mesh.faces[tri_id][0]]
+                inv_depth1 = 1/inv_depth[mesh.faces[tri_id][1]]
+                inv_depth2 = 1/inv_depth[mesh.faces[tri_id][2]]
+    
+                aabb_min = (math.floor(min(sp0[0], sp1[0], sp2[0])), math.floor(min(sp0[1], sp1[1], sp2[1])))
+                aabb_max = (math.ceil(max(sp0[0], sp1[0], sp2[0])), math.ceil(max(sp0[1], sp1[1], sp2[1])))
+    
+                c0 = mesh.vertex_colors[mesh.faces[tri_id][0]]
+                c1 = mesh.vertex_colors[mesh.faces[tri_id][1]]
+                c2 = mesh.vertex_colors[mesh.faces[tri_id][2]]
 
                 if aabb_min[0] > aabb_max[0] or aabb_min[1] > aabb_max[1]:
                     continue
@@ -280,7 +308,48 @@ def interpolate_transformation(transform_keyframes, t):
     #
     # Return a list of transformations in the same format
     # as the "transform" field in the scene JSON.
+    current_frame_index = 0
+
+    for i in range(len(transform_keyframes)):
+        if i == len(transform_keyframes) - 1:
+            return transform_keyframes[i]['transform']
+        
+        current_frame_index = i
+        if t < transform_keyframes[i+1]['time']:
+            break
+
+    current_frame = transform_keyframes[current_frame_index]
+    next_frame = transform_keyframes[current_frame_index + 1]
+
+    start_time = current_frame['time']
+    end_time = next_frame['time']
+
     interp_transforms = []
+    for i in range(len(current_frame['transform'])):
+        transform_component = next(iter(current_frame['transform'][i].values()))
+        next_transform_component = next(iter(next_frame['transform'][i].values()))
+        transform_type = next(iter(current_frame['transform'][i]))
+        new_value = []
+        match transform_type:
+            case 'scale':
+                for j in range(3):
+                    new_value.append(np.interp(t, [start_time, end_time], [transform_component[j], next_transform_component[j]]))
+            case 'translate':
+                for j in range(3):
+                    new_value.append(np.interp(t, [start_time, end_time], [transform_component[j], next_transform_component[j]]))
+            case 'rotate_x':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'rotate_y':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'rotate_z':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'lookat':
+                new_value = {'position': [], 'target': [], 'up': []}
+                for key in new_value:
+                    for j in range(3):
+                        new_value[key].append(np.interp(t, [start_time, end_time], [transform_component[key][j], next_transform_component[key][j]]))
+
+        interp_transforms.append({transform_type: new_value})
 
     return interp_transforms
     
@@ -298,27 +367,51 @@ def hw2_4(args):
 
     # HW 2.4 TODO: implement this (basically the same as 2.3)
     # change np.zeros into the right matrices
-    projection = np.zeros((4, 4), dtype=np.float32)
-    camera_to_screen = np.zeros((4, 4), dtype=np.float32)
+    s = camera.s
+    projection = np.array([[1, 0, 0, 0],
+                           [0, 1, 0, 0],
+                           [0, 0, 0, 1],
+                           [0, 0, -1, 0]])
+    projection_to_screen = np.array([[width/(2*s*a), 0, 0, width/2],
+                                     [0, -height/(2*s), 0, height/2],
+                                     [0, 0, 1, 0],
+                                     [0, 0, 0, 1]])
+    camera_to_screen = projection_to_screen @ projection
 
     def render_frame(command_encoder, t):
         t = t % scene.duration
         # HW 2.4 TODO: insert your code here and fill in world_to_screen
         # by using interpolate_transformation to compute the view matrix at time t
-        world_to_screen = np.zeros((4, 4), dtype=np.float32)
+        
+        view_matrix = "Hello, Professor Li!"
+
+        if camera.transform_keyframes:
+            view_matrix = np.linalg.inv(hw2_scene.compose_transformations(interpolate_transformation(camera.transform_keyframes, t)))
+        else:
+            view_matrix = np.linalg.inv(camera.cam_to_world)
+
+        world_to_screen = camera_to_screen @ view_matrix
         
         screen_vertices_list = []
         inv_depth_list = []
         for mesh in scene.meshes:
             # HW 2.4 TODO: insert your code here and fill in the MVP matrix
             # by using interpolate_transformation to compute the model matrix at time t
-            MVP = np.zeros((4, 4), dtype=np.float32)
+            model_matrix = "How are you doing today?"
+            if mesh.transform_keyframes:
+                model_matrix = hw2_scene.compose_transformations(interpolate_transformation(mesh.transform_keyframes, t))
+            else:
+                model_matrix = mesh.model_matrix
+            MVP = world_to_screen @ model_matrix
             ones = np.ones((mesh.vertices.shape[0], 1), dtype=mesh.vertices.dtype)
             vertices = np.concatenate(
                 [mesh.vertices, ones],
                 axis=1
             )
             # HW 2.4 TODO: insert your code here (basically the same as 2.3)
+            for i in range(len(vertices)):
+                vertices[i] = MVP @ vertices[i]
+                vertices[i] /= vertices[i][3]
             inv_depth_list.append(np.ascontiguousarray(vertices[:, 2]))
             screen_vertices_list.append(np.ascontiguousarray(vertices[:, :2]))
 
@@ -343,6 +436,20 @@ def hw2_4(args):
             for tri_id in range(mesh.faces.shape[0]):
                 # HW 2.4 TODO: implement this
                 # (basically the same as HW 2.2 & 2.3)
+                sp0 = screen_vertices[mesh.faces[tri_id][0]]
+                sp1 = screen_vertices[mesh.faces[tri_id][1]]
+                sp2 = screen_vertices[mesh.faces[tri_id][2]]
+    
+                inv_depth0 = 1/inv_depth[mesh.faces[tri_id][0]]
+                inv_depth1 = 1/inv_depth[mesh.faces[tri_id][1]]
+                inv_depth2 = 1/inv_depth[mesh.faces[tri_id][2]]
+    
+                aabb_min = (math.floor(min(sp0[0], sp1[0], sp2[0])), math.floor(min(sp0[1], sp1[1], sp2[1])))
+                aabb_max = (math.ceil(max(sp0[0], sp1[0], sp2[0])), math.ceil(max(sp0[1], sp1[1], sp2[1])))
+    
+                c0 = mesh.vertex_colors[mesh.faces[tri_id][0]]
+                c1 = mesh.vertex_colors[mesh.faces[tri_id][1]]
+                c2 = mesh.vertex_colors[mesh.faces[tri_id][2]]
 
                 if aabb_min[0] > aabb_max[0] or aabb_min[1] > aabb_max[1]:
                     continue

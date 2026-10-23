@@ -26,13 +26,16 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
 
     // color_image[ipixel] = float4(float3(0.0), 1.0);
     float2 q = float2(ipixel.x + 0.5, ipixel.y + 0.5);
-    float3 p = screen_to_camera(q, s, a, width, height);
-    // float3 p = 0;
+    float2[3] screen_points = { sp0, sp1, sp2 };
+    if (!is_inside_tri(q, screen_points)) {
+        return;
+    }
+
+    float3 p = screen_to_camera(q, s, a, width, height);\
     float[3] b_prime;
     float3[3] points = { screen_to_camera(sp0, s, a, width, height),
                          screen_to_camera(sp1, s, a, width, height),
-                         screen_to_camera(sp2, s, a, width, height) };
-    // float3[3] points = { float3(sp0, -1), float3(sp1, -1), float3(sp2, -1) };
+                         screen_to_camera(sp2, s, a, width, height) };\
     float tri_area = get_tri_area(points);
     for (int i = 0; i < 3; i++) {
         float3[3] subtri_points = { p, points[(i + 1) % 3], points[(i + 2) % 3] };
@@ -50,12 +53,8 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
     float[3] b;
     for (int i = 0; i < 3; i++) {
         b[i] = b_over_z[i] / denom;
-        // color_image[ipixel] = float4(1.0, 0.0, 0.0, 1.0);
-        if (b[i] < 0 || b[i] > 1) {
-            return;
-        }
     }
-
+    
     float depth = 0.0;
     for (int i = 0; i < 3; i++) {
         depth += inv_depths[i] * b[i];
@@ -85,4 +84,27 @@ float3 calculate_color(float3[3] vertex_colors, float[3] b) {
         final_color += vertex_colors[i] * b[i];
     }
     return final_color;
+}
+
+bool is_inside_tri(float2 q, float2[3] points) {
+    float2[3] normals;
+    for (int i = 0; i < 3; i++) {
+        float2 edge = points[(i + 1) % 3] - points[i];
+        normals[i] = float2(edge.y, -edge.x);
+    }
+
+    int running_sign = 0;
+    for (int i = 0; i < 3; i++) {
+        float2 normal = normals[i];
+        float dot_prod = dot(q - points[i], normal);
+        int sign = int(round(dot_prod / fabs(dot_prod)));
+
+        if (running_sign == 0) {
+            running_sign = sign;
+        } else if (sign != running_sign) {
+            return false;
+        }
+    }
+
+    return true;
 }
