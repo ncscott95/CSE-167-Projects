@@ -31,11 +31,11 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
         return;
     }
 
-    float3 p = screen_to_camera(q, s, a, width, height);\
+    float3 p = screen_to_camera(q, s, a, width, height);
     float[3] b_prime;
     float3[3] points = { screen_to_camera(sp0, s, a, width, height),
                          screen_to_camera(sp1, s, a, width, height),
-                         screen_to_camera(sp2, s, a, width, height) };\
+                         screen_to_camera(sp2, s, a, width, height) };
     float tri_area = get_tri_area(points);
     for (int i = 0; i < 3; i++) {
         float3[3] subtri_points = { p, points[(i + 1) % 3], points[(i + 2) % 3] };

@@ -223,8 +223,6 @@ def hw2_3(args):
         # ---
         inv_depth_list.append(np.ascontiguousarray(vertices[:, 2]))
         screen_vertices_list.append(np.ascontiguousarray(vertices[:, :2]))
-        print(inv_depth_list)
-        print(screen_vertices_list)
 
     def render(command_encoder, vars, img):
         # Clear color buffer
@@ -382,7 +380,7 @@ def hw2_4(args):
         t = t % scene.duration
         # HW 2.4 TODO: insert your code here and fill in world_to_screen
         # by using interpolate_transformation to compute the view matrix at time t
-        
+
         view_matrix = "Hello, Professor Li!"
 
         if camera.transform_keyframes:
@@ -391,7 +389,7 @@ def hw2_4(args):
             view_matrix = np.linalg.inv(camera.cam_to_world)
 
         world_to_screen = camera_to_screen @ view_matrix
-        
+
         screen_vertices_list = []
         inv_depth_list = []
         for mesh in scene.meshes:
@@ -562,13 +560,29 @@ def hw2_5(args):
 
     # HW 2.5 TODO: implement this (basically the same as 2.3 and 2.4)
     # change np.zeros into the right matrices
-    projection = np.zeros((4, 4), dtype=np.float32)
-    camera_to_screen = np.zeros((4, 4), dtype=np.float32)
+    s = camera.s
+    projection = np.array([[1, 0, 0, 0],
+                           [0, 1, 0, 0],
+                           [0, 0, 0, 1],
+                           [0, 0, -1, 0]])
+    projection_to_screen = np.array([[width/(2*s*a), 0, 0, width/2],
+                                     [0, -height/(2*s), 0, height/2],
+                                     [0, 0, 1, 0],
+                                     [0, 0, 0, 1]])
+    camera_to_screen = projection_to_screen @ projection
 
     def render_frame(command_encoder, t):
         t = t % scene.duration
         # HW 2.5 TODO: implement this (basically the same as 2.4)
-        world_to_screen = np.zeros((4, 4), dtype=np.float32)
+
+        view_matrix = "Hello, Professor Li!"
+
+        if camera.transform_keyframes:
+            view_matrix = np.linalg.inv(hw2_scene.compose_transformations(interpolate_transformation(camera.transform_keyframes, t)))
+        else:
+            view_matrix = np.linalg.inv(camera.cam_to_world)
+
+        world_to_screen = camera_to_screen @ view_matrix
 
         command_encoder.clear_texture_float(
             color_image,
@@ -582,7 +596,12 @@ def hw2_5(args):
         # has a different model matrix
         for mesh, offset in zip(scene.meshes, vertex_offsets):
             # HW 2.5 TODO: implement this (basically the same as 2.4)
-            MVP = np.zeros((4, 4), dtype=np.float32)
+            model_matrix = "How are you doing today?"
+            if mesh.transform_keyframes:
+                model_matrix = hw2_scene.compose_transformations(interpolate_transformation(mesh.transform_keyframes, t))
+            else:
+                model_matrix = mesh.model_matrix
+            MVP = world_to_screen @ model_matrix
             transform_vertices_shader.kernel.dispatch(\
                 thread_count=[mesh.vertices.shape[0], 1, 1],
                 command_encoder=command_encoder,
@@ -774,14 +793,22 @@ def hw2_6(args):
         t = t % scene.duration
         # HW 2.6 TODO: compute the view matrix
         # remember to handle animation if keyframes exist
-        view_matrix = np.zeros((4, 4), dtype=np.float32)
+        view_matrix = "Hello, Professor Li!"
+        if camera.transform_keyframes:
+            view_matrix = np.linalg.inv(hw2_scene.compose_transformations(interpolate_transformation(camera.transform_keyframes, t)))
+        else:
+            view_matrix = np.linalg.inv(camera.cam_to_world)
 
         render_pass = command_encoder.begin_render_pass(render_pass_desc)
 
         for mesh, gpu_mesh in zip(scene.meshes, gpu_meshes):
             # HW 2.6 TODO: compute the model matrix
             # remember to handle animation if keyframes exist
-            model_matrix = np.zeros((4, 4), dtype=np.float32)
+            model_matrix = "How are you doing today?"
+            if mesh.transform_keyframes:
+                model_matrix = hw2_scene.compose_transformations(interpolate_transformation(mesh.transform_keyframes, t))
+            else:
+                model_matrix = mesh.model_matrix
 
             MVP = clip_projection @ view_matrix @ model_matrix
 
@@ -964,15 +991,23 @@ def hw2_7(args):
         t = t % scene.duration
         # HW 2.7 TODO: compute cam_to_world and view matrix
         # remember to handle animation if keyframes exist
-        cam_to_world = np.zeros((4, 4), dtype=np.float32)
-        view_matrix = np.zeros((4, 4), dtype=np.float32)
+        cam_to_world = "Hello Professor Li!"
+        if camera.transform_keyframes:
+            cam_to_world = hw2_scene.compose_transformations(interpolate_transformation(camera.transform_keyframes, t))
+        else:
+            cam_to_world = camera.cam_to_world
+        view_matrix = np.linalg.inv(cam_to_world)
 
         render_pass = command_encoder.begin_render_pass(render_pass_desc)
 
         for mesh, gpu_mesh, Kd_texture in zip(scene.meshes, gpu_meshes, Kd_textures):
             # HW 2.7 TODO: compute the model matrix
             # remember to handle animation if keyframes exist
-            model_matrix = np.zeros((4, 4), dtype=np.float32)
+            model_matrix = "How are you doing today?"
+            if mesh.transform_keyframes:
+                model_matrix = hw2_scene.compose_transformations(interpolate_transformation(mesh.transform_keyframes, t))
+            else:
+                model_matrix = mesh.model_matrix
 
             normal_matrix = np.linalg.inv(model_matrix[:3, :3]).T
             normal_matrix = np.asarray(normal_matrix, dtype=np.float32)
