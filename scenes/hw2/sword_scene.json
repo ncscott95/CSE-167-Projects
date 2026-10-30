@@ -61,6 +61,7 @@
         }
       ],
       "material": {
+        "texture": "IsharHonorblade_Texture.png",
         "Ks": [1.0, 1.0, 1.0],
         "exponent": 5.0
       }
