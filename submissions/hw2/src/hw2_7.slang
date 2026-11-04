@@ -25,7 +25,7 @@ VertexOutput vertex_main(uint vid : SV_VertexID) {
     // HW 2.7 TODO: implement
     output.position = mul(MVP, float4(vertices[vid], 1.0));
     output.world_position = mul(model_matrix, float4(vertices[vid], 1.0)).xyz;
-    output.world_normal = mul(normal_matrix, vertex_normals[vid]);
+    output.world_normal = normalize(mul(normal_matrix, vertex_normals[vid]));
     output.uv = vertex_uvs[vid];
     return output;
 }
