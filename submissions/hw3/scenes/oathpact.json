@@ -1,0 +1,234 @@
+{
+  "background": [
+    0.35,
+    0.15,
+    0.05
+  ],
+  "max_depth": 10,
+  "duration": 12.0,
+  "camera": {
+    "fov_x": 76.0,
+    "transform_keyframes": [
+      {
+        "time": 0.0,
+        "transform": [
+          {"rotate_x": [-15]},
+          {"translate": [0, 0.5, 3]},
+          {"rotate_y": [0]}
+        ]
+      },
+      {
+        "time": 3.0,
+        "transform": [
+          {"rotate_x": [-15]},
+          {"translate": [0, 0.5, 3]},
+          {"rotate_y": [90]}
+        ]
+      },
+      {
+        "time": 6.0,
+        "transform": [
+          {"rotate_x": [-15]},
+          {"translate": [0, 0.5, 3]},
+          {"rotate_y": [180]}
+        ]
+      },
+      {
+        "time": 9.0,
+        "transform": [
+          {"rotate_x": [-15]},
+          {"translate": [0, 0.5, 3]},
+          {"rotate_y": [270]}
+        ]
+      },
+      {
+        "time": 12.0,
+        "transform": [
+          {"rotate_x": [-15]},
+          {"translate": [0, 0.5, 3]},
+          {"rotate_y": [360]}
+        ]
+      }
+    ]
+  },
+  "meshes": [
+    {"filename": "meshes/JezrienHonorblade.ply"},
+    {"filename": "meshes/NaleHonorblade.ply"},
+    {"filename": "meshes/ChanarachHonorblade.ply"},
+    {"filename": "meshes/VedelHonorblade.ply"},
+    {"filename": "meshes/PailiahHonorblade.ply"},
+    {"filename": "meshes/ShalashHonorblade.ply"},
+    {"filename": "meshes/BattarHonorblade.ply"},
+    {"filename": "meshes/KalakHonorblade.ply"},
+    {"filename": "meshes/TalanelHonorblade.ply"},
+    {"filename": "meshes/IsharHonorblade.ply"},
+    {"filename": "meshes/floor_mesh.json"}
+  ],
+  "objects": [
+    {
+      "type": "mesh",
+      "index": 10,
+      "Kd": [ 0.8, 0.35, 0.1 ],
+      "Kr": [ 0, 0, 0 ],
+      "transform": [
+        {"scale": [300, 300, 300]},
+        {"translate": [0, -1.3, 0]}
+      ]
+    },
+    {
+      "type": "sphere",
+      "center": [
+        -180,
+        20,
+        190
+      ],
+      "radius": 10.0,
+      "Kd": [ 1.0, 1.0, 1.0 ],
+      "Kr": [ 0, 0, 0 ]
+    },
+    {
+      "type": "mesh",
+      "index": 0,
+      "Kd": [ 0.2, 0.3, 0.3 ],
+      "Kr": [ 0.5, 0.8, 0.8 ],
+      "transform": [
+        {"scale": [1.4, 1.4, 1.4]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [0]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 1,
+      "Kd": [ 0.3, 0.25, 0.3 ],
+      "Kr": [ 0.8, 0.7, 0.9 ],
+      "transform": [
+        {"scale": [1.0, 1.0, 1.0]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [36]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 2,
+      "Kd": [ 0.3, 0.25, 0.2 ],
+      "Kr": [ 0.9, 0.7, 0.5 ],
+      "transform": [
+        {"scale": [1.3, 1.3, 1.3]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [72]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 3,
+      "Kd": [ 0.3, 0.3, 0.3 ],
+      "Kr": [ 0.8, 0.8, 0.8 ],
+      "transform": [
+        {"scale": [1.2, 1.2, 1.2]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [108]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 4,
+      "Kd": [ 0.2, 0.3, 0.2 ],
+      "Kr": [ 0.5, 0.9, 0.5 ],
+      "transform": [
+        {"scale": [1.4, 1.4, 1.4]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [144]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 5,
+      "Kd": [ 0.3, 0.2, 0.2 ],
+      "Kr": [ 0.9, 0.5, 0.5 ],
+      "transform": [
+        {"scale": [1.4, 1.4, 1.4]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [180]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 6,
+      "Kd": [ 0.2, 0.25, 0.3 ],
+      "Kr": [ 0.5, 0.7, 0.9 ],
+      "transform": [
+        {"scale": [1.3, 1.3, 1.3]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [216]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 7,
+      "Kd": [ 0.3, 0.2, 0.3 ],
+      "Kr": [ 0.8, 0.5, 0.9 ],
+      "transform": [
+        {"scale": [1.3, 1.3, 1.3]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [252]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 8,
+      "Kd": [ 0.3, 0.25, 0.2 ],
+      "Kr": [ 0.8, 0.7, 0.5 ],
+      "transform": [
+        {"scale": [1.5, 1.5, 1.5]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [288]}
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 9,
+      "Kd": [ 0.3, 0.3, 0.2 ],
+      "Kr": [ 0.9, 0.9, 0.5 ],
+      "transform": [
+        {"scale": [1.4, 1.4, 1.4]},
+        {"rotate_x": [90]},
+        {"rotate_z": [-2.5]},
+        {"translate": [1.2, 0, 0]},
+        {"rotate_y": [324]}
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "position": [
+        -150,
+        20,
+        160
+      ],
+      "intensity": [
+        36000,
+        30000,
+        20000
+      ]
+    }
+  ]
+}

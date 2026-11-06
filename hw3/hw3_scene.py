@@ -43,16 +43,98 @@ def compose_transformations(transformations):
     """
         Given a list of transformations, compose them into a matrix.
     """
-    # HW 3.4: copy paste your HW2.3 code here
-
     F = np.eye(4, dtype=np.float32)
+
+    for transform in transformations:
+        if 'scale' in transform:
+            transform_mat = [[transform['scale'][0], 0, 0, 0],
+                             [0, transform['scale'][1], 0, 0],
+                             [0, 0, transform['scale'][2], 0],
+                             [0, 0, 0, 1]]
+        if 'rotate_x' in transform:
+            rad_rot = math.radians(transform['rotate_x'][0])
+            transform_mat = [[1, 0, 0, 0],
+                             [0, math.cos(rad_rot), -math.sin(rad_rot), 0],
+                             [0, math.sin(rad_rot), math.cos(rad_rot), 0],
+                             [0, 0, 0, 1]]
+        if 'rotate_y' in transform:
+            rad_rot = math.radians(transform['rotate_y'][0])
+            transform_mat = [[math.cos(rad_rot), 0, math.sin(rad_rot), 0],
+                             [0, 1, 0, 0],
+                             [-math.sin(rad_rot), 0, math.cos(rad_rot), 0],
+                             [0, 0, 0, 1]]
+        if 'rotate_z' in transform:
+            rad_rot = math.radians(transform['rotate_z'][0])
+            transform_mat = [[math.cos(rad_rot), -math.sin(rad_rot), 0, 0],
+                             [math.sin(rad_rot), math.cos(rad_rot), 0, 0],
+                             [0, 0, 1, 0],
+                             [0, 0, 0, 1]]
+        if 'translate' in transform:
+            transform_mat = [[1, 0, 0, transform['translate'][0]],
+                             [0, 1, 0, transform['translate'][1]],
+                             [0, 0, 1, transform['translate'][2]],
+                             [0, 0, 0, 1]]
+        if 'lookat' in transform:
+            p = np.array(transform['lookat']['position'])
+            t = np.array(transform['lookat']['target'])
+            u = np.array(transform['lookat']['up'])
+            d = (t-p) / np.linalg.norm(t-p)
+            r = np.linalg.cross(d, u) / np.linalg.norm(np.linalg.cross(d, u))
+            u_prime = np.linalg.cross(r, d)
+            transform_mat = [[r[0], u_prime[0], -d[0], p[0]],
+                             [r[1], u_prime[1], -d[1], p[1]],
+                             [r[2], u_prime[2], -d[2], p[2]],
+                             [0, 0, 0, 1]]
+        F = transform_mat @ F
+
     return F
 
 def interpolate_transformation(transform_keyframes, t):
     # HW 3.4: copy your HW2.4 code here.
 
-    # create a new transform from the two keyframes
+    current_frame_index = 0
+
+    for i in range(len(transform_keyframes)):
+        if i == len(transform_keyframes) - 1:
+            return transform_keyframes[i]['transform']
+        
+        current_frame_index = i
+        if t < transform_keyframes[i+1]['time']:
+            break
+
+    current_frame = transform_keyframes[current_frame_index]
+    next_frame = transform_keyframes[current_frame_index + 1]
+
+    start_time = current_frame['time']
+    end_time = next_frame['time']
+
     interp_transforms = []
+    for i in range(len(current_frame['transform'])):
+        transform_component = next(iter(current_frame['transform'][i].values()))
+        next_transform_component = next(iter(next_frame['transform'][i].values()))
+        transform_type = next(iter(current_frame['transform'][i]))
+        new_value = []
+        match transform_type:
+            case 'scale':
+                for j in range(3):
+                    new_value.append(np.interp(t, [start_time, end_time], [transform_component[j], next_transform_component[j]]))
+            case 'translate':
+                for j in range(3):
+                    new_value.append(np.interp(t, [start_time, end_time], [transform_component[j], next_transform_component[j]]))
+            case 'rotate_x':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'rotate_y':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'rotate_z':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'lookat':
+                new_value = {'position': [], 'target': [], 'up': []}
+                for key in new_value:
+                    for j in range(3):
+                        new_value[key].append(np.interp(t, [start_time, end_time], [transform_component[key][j], next_transform_component[key][j]]))
+
+        interp_transforms.append({transform_type: new_value})
+
     return interp_transforms
 
 def get_transformation(obj, t):

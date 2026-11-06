@@ -87,9 +87,10 @@ void compute_main(uint2 tid : SV_DispatchThreadID,
             ray = reflect(ray, normal);
 
             min_t = asfloat(0x7F000000);
-            if (!cast_ray(num_shapes, shapes, spheres, ray, min_t, min_shape, intersection + ray * EPSILON)) {
+            if (!cast_ray(num_shapes, shapes, spheres, ray, min_t, reflect_shape, intersection + ray * EPSILON)) {
                 missed = true;
             }
+            min_t += EPSILON;
         }
 
         image[tid] = float4(color, 1.0);
