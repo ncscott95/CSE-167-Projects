@@ -9,5 +9,14 @@ void compute_main(uint tid : SV_DispatchThreadID,
     if (tid >= num_particles) {
         return;
     }
-    // TODO: HW 4.1. Your code below.
+
+    float3 new_velocity = velocities[tid] + dt * float3(0.0, -9.8, 0.0);
+    float3 new_position = positions[tid] + dt * new_velocity;
+    if (new_position.y < -0.97) {
+        new_velocity.y = -new_velocity.y;
+        new_position.y = -0.97;
+    }
+
+    positions[tid] = new_position;
+    velocities[tid] = new_velocity;
 }

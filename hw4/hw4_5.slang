@@ -50,7 +50,22 @@ void project_constraints(uint tid : SV_DispatchThreadID,
     if (tid >= num_particles) {
         return;
     }
-    // TODO: HW 4.5. Your code below.
+    
+    float3 sum = float3(0.0);
+    float directions = 0.0;
+
+    for (uint i = row_ptr[tid]; i < row_ptr[tid + 1]; i++) {
+        uint neighbor = neighbors[i];
+        float l = neighbor_rest[i];
+        sum += spring_calculation(positions_in[tid], positions_in[neighbor], inv_masses[tid], inv_masses[neighbor], l);
+        directions++;
+    }
+
+    if (directions == 0.0) {
+        positions_out[tid] = positions_in[tid];
+    } else {
+        positions_out[tid] = positions_in[tid] + sum / directions;
+    }
 }
 
 [shader("compute")]
@@ -65,5 +80,6 @@ void update_velocity(uint tid : SV_DispatchThreadID,
     if (tid >= num_particles) {
         return;
     }
-    // TODO: HW 4.5. Your code below.
+
+    velocities[tid] = (positions[tid] - old_positions[tid]) / dt;
 }
