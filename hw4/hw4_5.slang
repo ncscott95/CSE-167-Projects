@@ -29,7 +29,33 @@ void detect_collision(uint tid : SV_DispatchThreadID,
     if (tid >= num_particles) {
         return;
     }
-    // TODO: HW 4.5. Your code below.
+
+    float3 particle = positions[tid];
+    float min_dist = contact_margin + collision_distance;
+    float4 contact_plane = float4(0.0);
+
+    for (int i = 0; i < num_planes; i++) {
+        float4 plane = planes[i];
+        float3 normal = plane.xyz;
+        float signed_dist = plane_signed_dist(particle, plane);
+        if (signed_dist < min_dist) {
+            min_dist = signed_dist;
+            contact_plane = float4(normal, plane.w + collision_distance);
+        }
+    }
+
+    for (int i = 0; i < num_spheres; i++) {
+        float4 sphere = spheres[i];
+        float signed_dist = length(particle - sphere.xyz) - sphere.w;
+        if (signed_dist < min_dist) {
+            min_dist = signed_dist;
+            float3 normal = normalize(particle - sphere.xyz);
+            float3 contact_point = sphere.xyz + normal * sphere.w;
+            contact_plane = float4(normal, dot(contact_point, normal) + collision_distance);
+        }
+    }
+
+    contact_planes[tid] = contact_plane;
 }
 
 [shader("compute")]
@@ -61,11 +87,29 @@ void project_constraints(uint tid : SV_DispatchThreadID,
         directions++;
     }
 
+    float3 new_position;
     if (directions == 0.0) {
-        positions_out[tid] = positions_in[tid];
+        new_position = positions_in[tid];
     } else {
-        positions_out[tid] = positions_in[tid] + sum / directions;
+        new_position = positions_in[tid] + sum / directions;
     }
+
+    float4 contact_plane = contact_planes[tid];
+
+    float penetration = -plane_signed_dist(new_position, contact_plane);
+    if (penetration > 0) {
+        float3 normal_correction = contact_plane.xyz * penetration;
+        float3 tangent = new_position - old_positions[tid] - dot(new_position - old_positions[tid], contact_plane.xyz) * contact_plane.xyz;
+        float3 tangent_correction;
+        if (length(tangent) <= static_friction * penetration) {
+            tangent_correction = -tangent;
+        } else {
+            tangent_correction = kinetic_friction * penetration * -normalize(tangent);
+        }
+        new_position += normal_correction + tangent_correction;
+    }
+
+    positions_out[tid] = new_position;
 }
 
 [shader("compute")]
@@ -82,4 +126,16 @@ void update_velocity(uint tid : SV_DispatchThreadID,
     }
 
     velocities[tid] = (positions[tid] - old_positions[tid]) / dt;
+}
+
+float3 spring_calculation(float3 xi, float3 xj, float wi, float wj, float l) {
+    if (wi == 0.0) {
+        return float3(0.0);
+    }
+    float3 d = xj - xi;
+    return (wi / (wi + wj)) * (length(d) - l) * (normalize(d));
+}
+
+float plane_signed_dist(float3 point, float4 plane) {
+    return dot(point, plane.xyz) - plane.w;
 }

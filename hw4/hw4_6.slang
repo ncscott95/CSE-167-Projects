@@ -85,5 +85,71 @@ void detect_collision(uint tid : SV_DispatchThreadID,
     if (tid >= num_particles) {
         return;
     }
-    // TODO: HW 4.6. Your code below.
+
+    float3 particle = positions[tid];
+    float min_dist = contact_margin + collision_distance;
+    float4 contact_plane = float4(0.0);
+
+    for (int i = 0; i < num_planes; i++) {
+        float4 plane = planes[i];
+        float3 normal = plane.xyz;
+        float signed_dist = plane_signed_dist(particle, plane);
+        if (signed_dist < min_dist) {
+            min_dist = signed_dist;
+            contact_plane = float4(normal, plane.w + collision_distance);
+        }
+    }
+
+    for (int i = 0; i < num_spheres; i++) {
+        float4 sphere = spheres[i];
+        float signed_dist = length(particle - sphere.xyz) - sphere.w;
+        if (signed_dist < min_dist) {
+            min_dist = signed_dist;
+            float3 normal = normalize(particle - sphere.xyz);
+            float3 contact_point = sphere.xyz + normal * sphere.w;
+            contact_plane = float4(normal, dot(contact_point, normal) + collision_distance);
+        }
+    }
+
+    uint bvh_index = 0;
+    uint outside_index = bvh_nodes[bvh_index].next_index;
+    float min_tri_dist = contact_margin + collision_distance;
+    int closest_tri_idx = -1;
+    ClosestPoint closest_closest_point;
+    while (bvh_index < outside_index) {
+        BVHNode current_node = bvh_nodes[bvh_index];
+        float bbox_dist = point_aabb_distance(particle, current_node.bbox_min, current_node.bbox_max);
+        if (bbox_dist <= min_tri_dist) {
+            if (current_node.is_leaf) {
+                for (int j = current_node.triangle_begin; j < current_node.triangle_end; j++) {
+                    uint3 tri = mesh_triangles[j];
+                    ClosestPoint closest_point = closest_point_triangle(particle, mesh_vertices[tri[0]], mesh_vertices[tri[1]], mesh_vertices[tri[2]]);
+                    if (length(closest_point.position - particle) < min_tri_dist) {
+                        closest_closest_point = closest_point;
+                        closest_tri_idx = j;
+                        min_tri_dist = length(closest_point.position - particle);
+                    }
+                }
+            }
+            bvh_index++;
+        } else {
+            bvh_index = current_node.next_index;
+        }
+    }
+    if (closest_tri_idx != -1) {
+        uint3 closest_tri = mesh_triangles[closest_tri_idx];
+        float3 normal = mesh_vertex_normals[closest_tri[0]] * closest_closest_point.bary[0] + mesh_vertex_normals[closest_tri[1]] * closest_closest_point.bary[1] + mesh_vertex_normals[closest_tri[2]] * closest_closest_point.bary[2];
+        float4 fake_plane = float4(normal, dot(normal, closest_closest_point.position));
+        float signed_dist = plane_signed_dist(particle, fake_plane);
+        if (signed_dist < min_dist) {
+            min_dist = signed_dist;
+            contact_plane = float4(normal, fake_plane.w + collision_distance);
+        }
+    }
+
+    contact_planes[tid] = contact_plane;
+}
+
+float plane_signed_dist(float3 point, float4 plane) {
+    return dot(point, plane.xyz) - plane.w;
 }
