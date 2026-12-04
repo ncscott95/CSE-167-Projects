@@ -1,0 +1,269 @@
+import hw5_common;
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void compute_main(uint2 tid: SV_DispatchThreadID,
+                  uniform float3 background,
+                  uniform float3 global_light,
+                  uniform Camera camera,
+                  StructuredBuffer<Shape> shapes,
+                  uniform int num_shapes,
+                  StructuredBuffer<Sphere> spheres,
+                  StructuredBuffer<TriangleMesh> meshes,
+                  StructuredBuffer<float3> vertices,
+                  StructuredBuffer<float3> vertex_normals,
+                  StructuredBuffer<uint3> triangles,
+                  StructuredBuffer<BVHNode> bvh_nodes,
+                  StructuredBuffer<PointLight> lights,
+                  uniform int num_lights,
+                  uniform int max_depth,
+                  RWTexture2D<float4> image) {
+    uint width, height;
+    image.GetDimensions(width, height);
+    if (tid.x >= width || tid.y >= height) {
+        return;
+    }
+
+    float plane_width = tan(radians(camera.fov_x) / 2.0);
+
+    float a = float(width) / float(height);
+    float3 d = normalize(float3((((tid.x + 0.5) / width) * 2 - 1) * plane_width, (((tid.y + 0.5) / height) * -2 + 1) * plane_width / a, -1));
+    float3 d_world = xform_vec(camera.cam_to_world, d);
+    float3 cam_origin = xform_pt(camera.cam_to_world, float3(0.0));
+
+    float light_extend = 0; // Between 0 and 1
+    float dither_map[16] = {
+        0.02083333333, 0.3541666667, 0.1041666667, 0.4375,
+        0.5208333333, 0.1875, 0.6041666667, 0.2708333333,
+        0.1458333333, 0.4791666667, 0.0625, 0.3958333333,
+        0.6458333333, 0.3125, 0.5625, 0.2291666667
+    };
+    // float dither_map[16] = {
+    //     0, 1, 0, 1,
+    //     1, 0, 1, 0,
+    //     0, 1, 0, 1,
+    //     1, 0, 1, 0
+    // };
+    // float dither_map[16] = {
+    //     0.05, 0.65, 0.45, 0.25,
+    //     0.7, 0.1, 0.3, 0.5,
+    //     0.55, 0.35, 0.15, 0.75,
+    //     0.4, 0.6, 0.8, 0.2
+    // };
+    // float dither_map[16] = {
+    //     1, 0, 0, 1,
+    //     0, 0, 0, 0,
+    //     0, 1, 1, 0,
+    //     1, 0, 0, 1
+    // };
+    int dither_width = 4;
+    int dither_height = 4;
+
+    // (o.x + td.x - xc.x)^2 + (o.y + td.y - xc.y)^2 + (o.z + td.z - xc.z)^2 - r^2 = 0
+    // (td)^2 + 2(o-xc)td + (o-xc)^2
+
+    float min_t = 1.0 / 0.0;
+    Shape min_shape;
+    int min_shape_idx;
+    float3 normal;
+    if (cast_ray(num_shapes, shapes, spheres, meshes, vertices, vertex_normals, triangles, bvh_nodes, d_world, min_t, min_shape, min_shape_idx, normal, cam_origin, true)) {
+        float3 intersection = cam_origin + min_t * d_world;
+        bool found_light = false;
+        PointLight closest_light;
+        float closest_light_dist = 1.0 / 0.0;
+        for (int i = 0; i < num_lights; i++) {
+            PointLight light = lights[i];
+            float3 diff = light.position - intersection;
+            float dist = length(diff);
+
+            if (dist <= light.radius && dist < closest_light_dist) {
+                closest_light_dist = dist;
+                closest_light = light;
+                found_light = true;
+            }
+        }
+        float3 diff = closest_light.position - intersection;
+        float3 l = diff / closest_light_dist;
+
+        int shadow_smooth = 24;
+
+        float3 up = all(l == float3(0.0, -1.0, 0.0)) ? float3(1.0, 0.0, 0.0) : float3(0.0, -1.0, 0.0);
+        // int random_scale_x = 1809324;
+        //uint random_scale_y = 11782;
+        // float seed = tid.x * random_scale_x + tid.y * random_scale_y;
+        // float m = 4294967296;
+        // float seed = tid.x;
+        // seed = psuedorandom(seed, m);
+        // seed = psuedorandom(seed + tid.y * m, m);
+        uint seed = tid.x;
+        float rand = randFloat01(seed);
+        seed += tid.y;
+        rand = randFloat01(seed);
+        float base_radius = 7;
+
+        float shadow_sum = 0.0;
+        for (int i = 0; i < shadow_smooth; i++) {
+            // seed = psuedorandom(seed, m);
+            // float noisy_radius = base_radius * sqrt(seed / m);
+            // seed = psuedorandom(seed, m);
+            // float noisy_direction = 2 * PI * seed / m;
+
+            // image[tid] = float4();
+            // return;
+
+            rand = randFloat01(seed);
+            float noisy_radius = base_radius * sqrt(rand);
+            rand = randFloat01(seed);
+            float noisy_direction = 2 * PI * rand;
+            float3 u = cross(l, up);
+            float3 v = cross(l, u);
+            float3 light_noise = u * noisy_radius * sin(noisy_direction) + v * noisy_radius * cos(noisy_direction);
+            float3 noisy_position = closest_light.position + light_noise;
+            float3 noisy_diff = noisy_position - intersection;
+            float noisy_dist = length(noisy_diff);
+            float3 noisy_l = noisy_diff / noisy_dist;
+            shadow_sum += cast_ray(num_shapes, shapes, spheres, meshes, vertices, vertex_normals, triangles, bvh_nodes, noisy_l, noisy_dist, min_shape, min_shape_idx, normal, intersection + noisy_l * EPSILON, false) ? 0 : 1;
+        }
+
+        float shadow_avg = shadow_sum / shadow_smooth;
+
+        float3 color;
+
+        if (found_light) {
+            float3 min_color = min_shape.Kd * global_light;
+            float3 max_color = min_shape.Kd * closest_light.intensity;
+            float nl = dot(normal, l);
+            float pos_nl = max(0, nl * (1 - light_extend) + light_extend);
+            // pos_nl = 3 * pow(pos_nl, 2) - 2 * pow(pos_nl, 3);
+            // int band = (int)round(pos_nl * light_bands);
+
+            color = pos_nl * shadow_avg >= dither_map[((tid.y) % dither_height) * dither_width + ((tid.x) % dither_width)] ? max_color : min_color;
+            // color = lerp(min_color, max_color, pos_nl * shadow_avg);
+        }
+        else {
+            color = min_shape.Kd * global_light;
+        }
+
+        image[tid] = float4(color, 1.0);
+    } else {
+        image[tid] = float4(background, 1.0);
+    }
+}
+
+bool cast_ray(int num_shapes,
+              StructuredBuffer<Shape> shapes,
+              StructuredBuffer<Sphere> spheres,
+              StructuredBuffer<TriangleMesh> meshes,
+              StructuredBuffer<float3> vertices,
+              StructuredBuffer<float3> vertex_normals,
+              StructuredBuffer<uint3> triangles,
+              StructuredBuffer<BVHNode> bvh_nodes,
+              float3 ray,
+              inout float min_t,
+              inout Shape min_shape,
+              inout int min_shape_idx,
+              inout float3 normal,
+              float3 origin,
+              bool want_min) {
+    bool hit_shape = false;
+
+    for (int i = 0; i < num_shapes; i++) {
+        Shape shape = shapes[i];
+        float3 ray_obj = xform_vec(shape.world_to_obj, ray);
+        float3 origin_obj = xform_pt(shape.world_to_obj, origin);
+
+        if (shape.type == ShapeType.Sphere) {
+            Sphere sphere = spheres[shape.index];
+            float3 xc = sphere.center;
+            float r = sphere.radius;
+
+            float coef1 = dot(ray_obj, ray_obj);
+            float coef2 = 2 * dot(origin_obj - xc, ray_obj);
+            float coef3 = dot(origin_obj - xc, origin_obj - xc) - r * r;
+
+            float2 t;
+            if (solve_quadratic(coef1, coef2, coef3, t)) {
+                for (int j = 0; j < 2; j++) {
+                    if (t[j] > 0 && t[j] < min_t) {
+                        if (want_min) {
+                            min_t = t[j];
+                            min_shape = shape;
+                            min_shape_idx = i;
+                            float3 intersection = origin_obj + min_t * ray_obj;
+                            float3 normal_obj = intersection - sphere.center;
+                            normal = normalize(xform_vec(transpose(shape.world_to_obj), normal_obj));
+                            hit_shape = true;
+                        }
+                        else {
+                            // return true;
+                            if (i != min_shape_idx) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            TriangleMesh mesh = meshes[shape.index];
+            uint bvh_index = mesh.bvh_root_index;
+            uint outside_index = bvh_nodes[bvh_index].next_index;
+            while (bvh_index < outside_index) {
+                BVHNode current_node = bvh_nodes[bvh_index];
+                if (intersect_aabb(current_node.bbox_min, current_node.bbox_max, origin_obj, ray_obj, EPSILON, min_t)) {
+                    if (current_node.is_leaf) {
+                        for (int j = current_node.triangle_begin; j < current_node.triangle_end; j++) {
+                            uint3 tri = triangles[j] + mesh.vertex_offset;
+                            float3 b;
+                            float t;
+                            if (intersect_tri(vertices[tri[0]], vertices[tri[1]], vertices[tri[2]], origin_obj, ray_obj, EPSILON, min_t, b, t)) {
+                                if (want_min) {
+                                    min_t = t;
+                                    min_shape = shape;
+                                    min_shape_idx = i;
+                                    float3x3 tri_vertex_normals = float3x3(vertex_normals[tri[0]], vertex_normals[tri[1]], vertex_normals[tri[2]]);
+                                    float3 normal_obj = b[0] * vertex_normals[tri[0]] + b[1] * vertex_normals[tri[1]] + b[2] * vertex_normals[tri[2]];
+                                    normal = normalize(xform_vec(transpose(shape.world_to_obj), normal_obj));
+                                    hit_shape = true;
+                                }
+                                else {
+                                    // return true;
+                                    if (i != min_shape_idx) {
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    bvh_index++;
+                } else {
+                    bvh_index = current_node.next_index;
+                }
+            }
+        }
+    }
+
+    return hit_shape;
+}
+
+float psuedorandom(float seed, float m) {
+    float a = 1664526;
+    float c = 1013904222;
+    return ((a * seed + c) % m);
+}
+
+uint hashUInt(uint x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+float randFloat01(inout uint state)
+{
+    state = hashUInt(state);
+    return float(state >> 8) * (1.0 / 16777216.0);
+}
+

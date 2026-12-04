@@ -1,0 +1,201 @@
+{
+  "background": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "global_light": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "max_depth": 2,
+  "duration": 12.0,
+  "camera": {
+    "fov_x": 78,
+    "transform_keyframes": [
+      {
+        "time": 0.0,
+        "transform": [
+          {"translate": [0, 0.5, 5]},
+          {"rotate_y": [0]},
+          {"translate": [0, 0, -5]}
+        ]
+      },
+      {
+        "time": 3.0,
+        "transform": [
+          {"translate": [0, 0.5, 5]},
+          {"rotate_y": [90]},
+          {"translate": [0, 0, -5]}
+        ]
+      },
+      {
+        "time": 6.0,
+        "transform": [
+          {"translate": [0, 0.5, 5]},
+          {"rotate_y": [180]},
+          {"translate": [0, 0, -5]}
+        ]
+      },
+      {
+        "time": 9.0,
+        "transform": [
+          {"translate": [0, 0.5, 5]},
+          {"rotate_y": [270]},
+          {"translate": [0, 0, -5]}
+        ]
+      },
+      {
+        "time": 12.0,
+        "transform": [
+          {"translate": [0, 0.5, 5]},
+          {"rotate_y": [360]},
+          {"translate": [0, 0, -5]}
+        ]
+      }
+    ]
+  },
+  "meshes": [
+    {
+      "filename": "meshes/cube_mesh.json"
+    },
+    {
+      "filename": "meshes/sphere_mesh.json"
+    },
+    {
+      "filename": "meshes/floor_mesh.json"
+    },
+    {
+      "filename": "meshes/dragon.ply"
+    }
+  ],
+  "objects": [
+    {
+      "type": "mesh",
+      "index": 2,
+      "Kd": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "Kr": [
+        0,
+        0,
+        0
+      ],
+      "transform": [
+        {
+          "translate": [
+            0,
+            -1.45,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 3,
+      "Kd": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "Kr": [
+        0,
+        0,
+        0
+      ],
+      "transform": [
+        {
+          "scale": [
+            2.0,
+            2.0,
+            2.0
+          ]
+        },
+        {
+          "rotate_y": [
+            30
+          ]
+        },
+        {
+          "rotate_x": [
+            15
+          ]
+        },
+        {
+          "translate": [
+            -1.6,
+            -0.2,
+            -4.5
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mesh",
+      "index": 1,
+      "Kd": [
+        1,
+        1,
+        1
+      ],
+      "Kr": [
+        0,
+        0,
+        0
+      ],
+      "transform": [
+        {
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "translate": [
+            1.2,
+            -0.2,
+            -4.5
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sphere",
+      "center": [
+        3,
+        1,
+        -5
+      ],
+      "radius": 1,
+      "Kd": [
+        1,
+        1,
+        1
+      ],
+      "Kr": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "lights": [{
+      "position": [
+        3,
+        10,
+        -4
+      ],
+      "intensity": [
+        1,
+        1,
+        1
+      ],
+      "radius" : 15
+    }
+  ]
+}

@@ -8,8 +8,10 @@ import hw5
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('-width', type=int, default=640)
-    parser.add_argument('-height', type=int, default=480)
+    # parser.add_argument('-width', type=int, default=640)
+    # parser.add_argument('-height', type=int, default=480)
+    parser.add_argument('-width', type=int, default=320)
+    parser.add_argument('-height', type=int, default=240)
     parser.add_argument("-output", type=str)
     subparsers = parser.add_subparsers(dest="hw", required=True)
     # HW 1.1
@@ -137,43 +139,11 @@ if __name__ == "__main__":
         p.add_argument('-fps', type=int, default=30)
         p.set_defaults(func=func)
 
-    # HW 5.1
-    p = subparsers.add_parser("5_1")
-    p.add_argument('-p0', type=float, nargs=3, default=[0, 0, -1])
-    p.add_argument('-p1', type=float, nargs=3, default=[1, 0, -1])
-    p.add_argument('-p2', type=float, nargs=3, default=[0, 1, -1])
-    p.add_argument('-s', type=float, default=1)
-    p.add_argument('-color', type=float, nargs=3, default=[1.0, 0.5, 0.5])
-    p.set_defaults(func=hw5.hw5_1)
-    # HW 5.2
-    p = subparsers.add_parser("5_2")
-    p.add_argument('mesh')
-    p.add_argument('-s', type=float, default=1)
-    p.set_defaults(func=hw5.hw5_2)
-    # HW 5.3
-    p = subparsers.add_parser("5_3")
-    p.add_argument('scene')
-    p.set_defaults(func=hw5.hw5_3)
-    # HW 5.4
-    p = subparsers.add_parser("5_4")
+    # HW 5
+    p = subparsers.add_parser("5_0")
     p.add_argument('scene')
     p.add_argument('-time', type=float, default=0)
-    p.set_defaults(func=hw5.hw5_4)
-    # HW 5.5
-    p = subparsers.add_parser("5_5")
-    p.add_argument('scene')
-    p.add_argument('-time', type=float, default=0)
-    p.set_defaults(func=hw5.hw5_5)
-    # HW 5.6
-    p = subparsers.add_parser("5_6")
-    p.add_argument('scene')
-    p.add_argument('-time', type=float, default=0)
-    p.set_defaults(func=hw5.hw5_6)
-    # HW 5.7
-    p = subparsers.add_parser("5_7")
-    p.add_argument('scene')
-    p.add_argument('-time', type=float, default=0)
-    p.set_defaults(func=hw5.hw5_7)
+    p.set_defaults(func=hw5.hw5_0)
 
     args = parser.parse_args()
     args.func(args)

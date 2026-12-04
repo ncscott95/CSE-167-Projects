@@ -1,160 +1,29 @@
 import json
 import numpy as np
+import buffer
 import math
 import os
+import slangpy as spy
 import trimesh
 
-class TriangleMesh:
-    """
-        A TriangleMesh contains the following:
-        vertices -> [N, 3] float numpy array
-        faces -> [M, 3] int numpy array
-        vertex_colors -> [N, 3] float numpy array
-        vertex_normals -> [N, 3] float numpy array
-        vertex_uvs -> [N, 2] float numpy array
-        model_matrix -> [4, 4] numpy array
-        material -> {'Kd': (float, float, float),
-                      'texture': string,
-                      'Ks': (float, float, float)
-                      'exponent': float}
-    """
-    def __init__(self,
-                 vertices,
-                 faces,
-                 vertex_colors,
-                 vertex_normals,
-                 vertex_uvs,
-                 model_matrix,
-                 transform_keyframes,
-                 material):
-        self.vertices = vertices
-        self.faces = faces
-        self.vertex_colors = vertex_colors
-        self.vertex_normals = vertex_normals
-        self.vertex_uvs = vertex_uvs
-        self.model_matrix = model_matrix
-        self.transform_keyframes = transform_keyframes
-        self.material = material
+SPHERE = 0  # Must match Slang's ShapeType in hw3_common.slang
+TRIANGLE_MESH = 1
 
-    def __repr__(self):
-        return (
-            f"TriangleMesh(\n"
-            f"  vertices={self.vertices},\n"
-            f"  faces={self.faces},\n"
-            f"  vertex_colors={self.vertex_colors},\n"
-            f"  vertex_normals={self.vertex_normals},\n"
-            f"  vertex_uvs={self.vertex_uvs},\n"
-            f"  model_matrix={self.model_matrix}\n"
-            f"  transform_keyframes={self.transform_keyframes}\n"
-            f"  material={self.material}\n"
-            f")"
-        )
-
-class Camera:
-    """
-        A Camera contains the following:
-        cam_to_world -> [4, 4] numpy array
-        transform_keyframes -> [Transform]
-        Transform ->  {'time': float,
-                       'transform': [{'scale'|'translate'|'rotate_x'|'rotate_y'|'rotate_z'|'lookat': transformation values}]}
-        resolution -> (int, int)
-        s -> float
-        z_near -> float
-    """
-    def __init__(self,
-                 cam_to_world,
-                 transform_keyframes,
-                 resolution,
-                 s,
-                 z_near):
-        self.cam_to_world = cam_to_world
-        self.transform_keyframes = transform_keyframes
-        self.resolution = resolution
-        self.s = s
-        self.z_near = z_near
-
-    def __repr__(self):
-        return (
-            f"Camera(\n"
-            f"  cam_to_world={self.cam_to_world},\n"
-            f"  transform_keyframes={self.transform_keyframes},\n"
-            f"  resolution={self.resolution},\n"
-            f"  s={self.s},\n"
-            f"  z_near={self.z_near}\n"
-            f")"
-        )
-
-class Scene:
-    """
-        A Scene contains the following:
-        camera -> Camera
-        background -> (float, float, float)
-        meshes -> [TriangleMesh]
-        duration -> float (for HW 2.4)
-        light_dir -> (float, float, float) (for HW2.7)
-        light_color -> (float, float, float) (for HW2.7)
-    """
-    def __init__(self,
-                 camera,
-                 background,
-                 meshes,
-                 duration,
-                 light_dir,
-                 light_color):
-        self.camera = camera
-        self.background = background
-        self.meshes = meshes
-        self.duration = duration
-        self.light_dir = light_dir
-        self.light_color = light_color
-
-    def __repr__(self):
-        return (
-            f"Scene(\n"
-            f"  camera={self.camera},\n"
-            f"  background={self.background},\n"
-            f"  meshes={self.meshes},\n"
-            f"  duration={self.duration}\n"
-            f"  light_dir={self.light_dir}\n"
-            f"  light_color={self.light_color}\n"
-            f")"
-        )
-
-def parse_triangle_mesh(filename: str) -> TriangleMesh:
+def parse_triangle_mesh(filename):
     if filename.lower().endswith('.ply'):
         mesh = trimesh.load_mesh(filename, process=False)
 
         vertices = np.asarray(mesh.vertices, dtype=np.float32)
-        faces = np.asarray(mesh.faces, dtype=np.int32)
-
-        # The "mesh.vertex_normals" call 
-        # computes normals if they aren't stored in the PLY
+        faces = np.asarray(mesh.faces, dtype=np.uint32)
         vertex_normals = np.asarray(
             mesh.vertex_normals, dtype=np.float32)
 
-        uv = getattr(mesh.visual, 'uv', None)
-        if uv is not None:
-            vertex_uvs = np.asarray(uv, dtype=np.float32)
-        else:
-            # if there's no UVs we set everything to 00
-            vertex_uvs = np.zeros(
-                (len(vertices), 2), dtype=np.float32)
-
-        if mesh.visual.kind == 'vertex':
-            vertex_colors = np.asarray(
-                mesh.visual.vertex_colors[:, :3],
-                dtype=np.float32) / 255.0
-        else:
-            vertex_colors = np.ones_like(vertices)
-
     else:
-        with open(filename, 'r') as f:
+        with open(filename) as f:
             mesh = json.load(f)
 
         vertices = np.array(mesh['vertices'], dtype=np.float32)
-        faces = np.array(mesh['faces'], dtype=np.int32)
-        vertex_colors = np.array(
-            mesh['vertex_colors'], dtype=np.float32)
+        faces = np.array(mesh['faces'], dtype=np.uint32)
 
         if 'vertex_normals' in mesh:
             vertex_normals = np.array(
@@ -168,24 +37,13 @@ def parse_triangle_mesh(filename: str) -> TriangleMesh:
             vertex_normals = np.asarray(
                 tri_mesh.vertex_normals, dtype=np.float32)
 
-        vertex_uvs = np.array(
-            mesh.get('vertex_uvs',
-                     np.zeros((len(vertices), 2))),
-            dtype=np.float32)
-
-    return TriangleMesh(
-        vertices, faces, vertex_colors,
-        vertex_normals, vertex_uvs,
-        model_matrix=np.eye(4, dtype=np.float32),
-        transform_keyframes=[],
-        material={})
+    return vertices, faces, vertex_normals
 
 def compose_transformations(transformations):
     """
         Given a list of transformations, compose them into a matrix.
     """
     F = np.eye(4, dtype=np.float32)
-    # print("F before:\n", F)
 
     for transform in transformations:
         if 'scale' in transform:
@@ -227,58 +85,248 @@ def compose_transformations(transformations):
                              [r[1], u_prime[1], -d[1], p[1]],
                              [r[2], u_prime[2], -d[2], p[2]],
                              [0, 0, 0, 1]]
-            # print("transform_mat:\n", transform_mat)
         F = transform_mat @ F
-        # print("F after:\n", F)
 
     return F
 
-def parse_scene(filename : str) -> Scene:
-    scene_dir = os.path.dirname(filename)
-    with open(filename, 'r') as f:
+def interpolate_transformation(transform_keyframes, t):
+    # HW 3.4: copy your HW2.4 code here.
+
+    current_frame_index = 0
+
+    for i in range(len(transform_keyframes)):
+        if i == len(transform_keyframes) - 1:
+            return transform_keyframes[i]['transform']
+        
+        current_frame_index = i
+        if t < transform_keyframes[i+1]['time']:
+            break
+
+    current_frame = transform_keyframes[current_frame_index]
+    next_frame = transform_keyframes[current_frame_index + 1]
+
+    start_time = current_frame['time']
+    end_time = next_frame['time']
+
+    interp_transforms = []
+    for i in range(len(current_frame['transform'])):
+        transform_component = next(iter(current_frame['transform'][i].values()))
+        next_transform_component = next(iter(next_frame['transform'][i].values()))
+        transform_type = next(iter(current_frame['transform'][i]))
+        new_value = []
+        match transform_type:
+            case 'scale':
+                for j in range(3):
+                    new_value.append(np.interp(t, [start_time, end_time], [transform_component[j], next_transform_component[j]]))
+            case 'translate':
+                for j in range(3):
+                    new_value.append(np.interp(t, [start_time, end_time], [transform_component[j], next_transform_component[j]]))
+            case 'rotate_x':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'rotate_y':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'rotate_z':
+                new_value.append(np.interp(t, [start_time, end_time], [transform_component[0], next_transform_component[0]]))
+            case 'lookat':
+                new_value = {'position': [], 'target': [], 'up': []}
+                for key in new_value:
+                    for j in range(3):
+                        new_value[key].append(np.interp(t, [start_time, end_time], [transform_component[key][j], next_transform_component[key][j]]))
+
+        interp_transforms.append({transform_type: new_value})
+
+    return interp_transforms
+
+def get_transformation(obj, t):
+    transforms = obj.get('transform', [])
+    if 'transform_keyframes' in obj:
+        transforms = interpolate_transformation(
+            obj['transform_keyframes'], t)
+    return compose_transformations(transforms)
+
+def build_bvh(vertices, faces, triangle_offset, bvh_nodes):
+    # A recursive BVH builder that split the longest axis
+    # using the median of the centroids. The leaf nodes
+    # have maximum of 4 triangles.
+
+    assert(len(faces) > 0)
+    # Needs a copy because we will sort them during the recursion
+    faces = faces.copy()
+    centers = vertices[faces].mean(axis=1)
+
+    def build(begin, end):
+        node_id = len(bvh_nodes)
+        # Important: append a node first
+        # before the recursion, so that the order
+        # is "preorder" 
+        bvh_nodes.append(None)
+
+        # Bounding box of all triangles in this node
+        points = vertices[faces[begin:end]].reshape(-1, 3)
+        bbox_min = points.min(axis=0)
+        bbox_max = points.max(axis=0)
+
+        # Stop recursion if the node has fewer than 4 triangles
+        is_leaf = end - begin <= 4
+        if not is_leaf:
+            # Find the longest axis
+            c = centers[begin:end]
+            axis = np.argmax(c.max(axis=0) - c.min(axis=0))
+
+            # Sort triangles by their centroids
+            order = np.argsort(c[:, axis])
+            faces[begin:end] = faces[begin:end][order]
+            centers[begin:end] = c[order]
+
+            # Split
+            mid = (begin + end) // 2
+            build(begin, mid)
+            build(mid, end)
+
+        bvh_nodes[node_id] = {
+            'bbox_min': bbox_min,
+            'bbox_max': bbox_max,
+            'next_index': len(bvh_nodes),
+            'triangle_begin': triangle_offset + begin,
+            'triangle_end': triangle_offset + end,
+            'is_leaf': is_leaf
+        }
+
+        return node_id
+
+    root = build(0, len(faces))
+    return root, faces
+
+def upload_scene(filename, module, slang_device, use_bvh = False):
+    with open(filename) as f:
         scene = json.load(f)
-        duration = 1.0
-        if 'duration' in scene:
-            duration = scene['duration']
-        camera = scene['camera']
-        cam_to_world = np.eye(4, dtype=np.float32)
-        if 'transform' in camera:
-            cam_to_world = compose_transformations(camera['transform'])
-        transform_keyframes = []
-        if 'transform_keyframes' in camera:
-            transform_keyframes = camera['transform_keyframes']
-        camera = Camera(cam_to_world,
-                        transform_keyframes,
-                        camera.get('resolution', (640, 480)),
-                        camera.get('s', 1.0),
-                        camera.get('z_near', 1e-3))
-        background = scene['background']
-        meshes = []
-        for obj in scene['objects']:
-            mesh_filename = os.path.join(scene_dir, obj['filename'])
-            mesh = parse_triangle_mesh(mesh_filename)
-            if 'transform' in obj:
-                mesh.model_matrix = compose_transformations(obj['transform'])
-            if 'transform_keyframes' in obj:
-                mesh.transform_keyframes = obj['transform_keyframes']
-            # Use dictionary merging to set default material parameters
-            mesh.material = {
-                'Kd': [0.5, 0.5, 0.5],
-                'Ks': [0.5, 0.5, 0.5],
-                'exponent': 32.0,
-                **obj.get('material', {})
-            }
-            meshes.append(mesh)
 
-        light_dir = (1.0 / math.sqrt(3.0), 1.0 / math.sqrt(3.0), 1.0 / math.sqrt(3.0))
-        light_color = (1.0, 1.0, 1.0)
-        if 'light' in scene:
-            light = scene['light']
-            if 'light_dir' in light:
-                light_dir = light['light_dir']
-                # normalize to unit direction
-                light_dir = tuple((np.asarray(light_dir) / np.linalg.norm(light_dir)).tolist())
-            if 'light_color' in light:
-                light_color = light['light_color']
+    background = scene.get('background', (0.5, 0.5, 0.5))
+    global_light = scene.get('global_light', (0.0, 0.0, 0.0))
 
-    return Scene(camera, background, meshes, duration, light_dir, light_color)
+    camera = {'cam_to_world': np.eye(4, dtype=np.float32),
+              'fov_x': 90.0}
+
+    if 'camera' in scene:
+        camera['cam_to_world'] = \
+            get_transformation(scene['camera'], 0.0)
+        camera['fov_x'] = scene['camera'].get('fov_x', 90.0)
+
+    # Triangle meshes loading + BVH building
+    mesh_descs = []
+    vertices_list = []
+    normals_list = []
+    triangles_list = []
+    bvh_nodes = []
+
+    vertex_offset = 0
+    triangle_offset = 0
+
+    scene_dir = os.path.dirname(filename)
+
+    for mesh_data in scene.get('meshes', []):
+        mesh_filename = os.path.join(
+            scene_dir, mesh_data['filename'])
+        vertices, faces, vertex_normals = \
+            parse_triangle_mesh(mesh_filename)
+
+        # Construct the BVH and reorder triangles
+        # The returned faces is a copy of our
+        # original faces.
+        if use_bvh:
+            bvh_root_index, faces = build_bvh(
+                vertices, faces, triangle_offset, bvh_nodes)
+        else:
+            bvh_root_index = 0
+
+        mesh_descs.append({
+            'vertex_offset': vertex_offset,
+            'triangle_begin': triangle_offset,
+            'triangle_end': triangle_offset + len(faces),
+            'bvh_root_index': bvh_root_index
+        })
+
+        vertices_list.append(vertices)
+        normals_list.append(vertex_normals)
+        triangles_list.append(faces)
+
+        vertex_offset += len(vertices)
+        triangle_offset += len(faces)
+
+    # Merge into global arrays
+    if len(mesh_descs) > 0:
+        vertices = np.concatenate(vertices_list).astype(np.float32)
+        normals = np.concatenate(normals_list).astype(np.float32)
+        triangles = np.concatenate(triangles_list).astype(np.uint32)
+    else:
+        # Use dummy entries if the scene has no meshes
+        vertices = np.zeros((1, 3), dtype=np.float32)
+        normals = np.zeros((1, 3), dtype=np.float32)
+        triangles = np.zeros((1, 3), dtype=np.uint32)
+
+    # quantize_size = 0.01
+
+    # for vertex in vertices:
+    #     for i in range(0, 3):
+    #         vertex[i] = np.round(vertex[i] / quantize_size) * quantize_size
+
+    # Parse object instances.
+    spheres = []
+    shapes = []
+
+    for obj in scene['objects']:
+        if obj['type'] == 'sphere':
+            shape_type = SPHERE
+            shape_index = len(spheres)
+            spheres.append({
+                'center': obj['center'],
+                'radius': obj['radius']
+            })
+        elif obj['type'] == 'mesh':
+            shape_type = TRIANGLE_MESH
+            shape_index = obj['index']
+        else:
+            raise ValueError(f"Unknown shape type: {obj['type']}")
+
+        obj_to_world = get_transformation(obj, 0.0)
+        world_to_obj = np.linalg.inv(obj_to_world)
+
+        shapes.append({
+            'type': shape_type,
+            'index': shape_index,
+            'Kd': obj['Kd'],
+            'Kr': obj['Kr'],
+            'world_to_obj': world_to_obj,
+            'obj_to_world': obj_to_world
+        })
+
+    lights = scene['lights']
+
+    max_depth = scene.get('max_depth', 20)
+
+    bindings = {
+        'background': spy.float3(background),
+        'global_light': spy.float3(global_light),
+        'camera': camera,
+        'shapes': buffer.create_structured_buffer(
+            slang_device, module.Shape, shapes),
+        'num_shapes': len(shapes),
+        'spheres': buffer.create_structured_buffer(
+            slang_device, module.Sphere, spheres),
+        'meshes': buffer.create_structured_buffer(
+            slang_device, module.TriangleMesh, mesh_descs),
+        'vertices': buffer.structured_typed_buffer_from_numpy(
+            slang_device, vertices, 'float3'),
+        'vertex_normals': buffer.structured_typed_buffer_from_numpy(
+            slang_device, normals, 'float3'),
+        'triangles': buffer.structured_typed_buffer_from_numpy(
+            slang_device, triangles, 'uint3'),
+        'bvh_nodes': buffer.create_structured_buffer(
+            slang_device, module.BVHNode, bvh_nodes),
+        'lights': buffer.create_structured_buffer(
+            slang_device, module.PointLight, lights),
+        'num_lights': len(lights),
+        'max_depth': max_depth
+    }
+
+    return bindings, scene, shapes

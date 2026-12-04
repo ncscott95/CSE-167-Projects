@@ -3,10 +3,11 @@ import time
 
 class App:
     def __init__(self, device, image):
+        window_scale = 2
         self.device = device
         self.window = spy.Window(
-            width=image.width,
-            height=image.height,
+            width=image.width * window_scale,
+            height=image.height * window_scale,
             title="Balboa",
             resizable=False,
         )
@@ -36,7 +37,7 @@ class App:
 
             command_encoder = self.device.create_command_encoder()
             render(command_encoder, frame_vars, self.image)
-            command_encoder.blit(next_image, self.image)
+            command_encoder.blit(next_image, self.image, filter=spy.TextureFilteringMode.point)
 
             self.device.submit_command_buffer(
                 command_encoder.finish()
