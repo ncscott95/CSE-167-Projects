@@ -8,10 +8,10 @@ import hw5
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    # parser.add_argument('-width', type=int, default=640)
-    # parser.add_argument('-height', type=int, default=480)
-    parser.add_argument('-width', type=int, default=320)
-    parser.add_argument('-height', type=int, default=240)
+    parser.add_argument('-width', type=int, default=640)
+    parser.add_argument('-height', type=int, default=480)
+    # parser.add_argument('-width', type=int, default=320)
+    # parser.add_argument('-height', type=int, default=240)
     parser.add_argument("-output", type=str)
     subparsers = parser.add_subparsers(dest="hw", required=True)
     # HW 1.1

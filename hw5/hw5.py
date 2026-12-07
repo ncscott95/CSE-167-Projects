@@ -16,7 +16,9 @@ def hw5_0(args):
     slang_device = spy.create_device()
     compute_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang')
     dither_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang', 'dither_pass')
+    # clear_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang', 'clear_buffers')
     img = buffer.create_texture_2d(slang_device, args.width, args.height)
+    shadow_buffer = buffer.create_texture_2d(slang_device, args.width, args.height, num_channels=1)
 
     bindings, scene, shapes = hw5_scene.upload_scene(
         args.scene, compute_shader.module, slang_device, use_bvh=True)
@@ -53,10 +55,17 @@ def hw5_0(args):
         return bindings
 
     def render(command_encoder, bindings, img):
+        # clear_shader.kernel.dispatch(
+        #     thread_count=[args.width, args.height, 1],
+        #     command_encoder=command_encoder,
+        #     shadow_buffer=shadow_buffer
+        # )
+        # command_encoder.global_barrier()
         compute_shader.kernel.dispatch(
             thread_count=[args.width, args.height, 1],
             command_encoder=command_encoder,
             image=img,
+            shadow_buffer=shadow_buffer,
             **bindings,
         )
         command_encoder.global_barrier()
@@ -64,6 +73,7 @@ def hw5_0(args):
             thread_count=[args.width, args.height, 1],
             command_encoder=command_encoder,
             image=img,
+            shadow_buffer=shadow_buffer
         )
 
     if args.output == None:

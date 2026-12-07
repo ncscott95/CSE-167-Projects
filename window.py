@@ -3,7 +3,7 @@ import time
 
 class App:
     def __init__(self, device, image):
-        window_scale = 2
+        window_scale = 1
         self.device = device
         self.window = spy.Window(
             width=image.width * window_scale,
