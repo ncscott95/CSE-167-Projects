@@ -15,6 +15,7 @@ import json
 def hw5_0(args):
     slang_device = spy.create_device()
     compute_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang')
+    dither_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang', 'dither_pass')
     img = buffer.create_texture_2d(slang_device, args.width, args.height)
 
     bindings, scene, shapes = hw5_scene.upload_scene(
@@ -57,6 +58,12 @@ def hw5_0(args):
             command_encoder=command_encoder,
             image=img,
             **bindings,
+        )
+        command_encoder.global_barrier()
+        dither_shader.kernel.dispatch(
+            thread_count=[args.width, args.height, 1],
+            command_encoder=command_encoder,
+            image=img,
         )
 
     if args.output == None:

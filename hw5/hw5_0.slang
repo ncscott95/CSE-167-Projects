@@ -31,7 +31,7 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
     float3 d_world = xform_vec(camera.cam_to_world, d);
     float3 cam_origin = xform_pt(camera.cam_to_world, float3(0.0));
 
-    float light_extend = 0; // Between 0 and 1
+    float light_extend = 0.2; // Between 0 and 1
     float dither_map[16] = {
         0.02083333333, 0.3541666667, 0.1041666667, 0.4375,
         0.5208333333, 0.1875, 0.6041666667, 0.2708333333,
@@ -137,8 +137,8 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
             // pos_nl = 3 * pow(pos_nl, 2) - 2 * pow(pos_nl, 3);
             // int band = (int)round(pos_nl * light_bands);
 
-            color = pos_nl * shadow_avg >= dither_map[((tid.y) % dither_height) * dither_width + ((tid.x) % dither_width)] ? max_color : min_color;
-            // color = lerp(min_color, max_color, pos_nl * shadow_avg);
+            // color = pos_nl * shadow_avg >= dither_map[((tid.y) % dither_height) * dither_width + ((tid.x) % dither_width)] ? max_color : min_color;
+            color = lerp(min_color, max_color, pos_nl * shadow_avg);
         }
         else {
             color = min_shape.Kd * global_light;
@@ -148,6 +148,54 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
     } else {
         image[tid] = float4(background, 1.0);
     }
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void dither_pass(uint2 tid: SV_DispatchThreadID,
+                  RWTexture2D<float4> image) {
+    uint width, height;
+    image.GetDimensions(width, height);
+    if (tid.x >= width || tid.y >= height) {
+        return;
+    }
+
+    float dither_map[16] = {
+        0.02083333333, 0.3541666667, 0.1041666667, 0.4375,
+        0.5208333333, 0.1875, 0.6041666667, 0.2708333333,
+        0.1458333333, 0.4791666667, 0.0625, 0.3958333333,
+        0.6458333333, 0.3125, 0.5625, 0.2291666667
+    };
+    // float dither_map[16] = {
+    //     0, 1, 0, 1,
+    //     1, 0, 1, 0,
+    //     0, 1, 0, 1,
+    //     1, 0, 1, 0
+    // };
+    // float dither_map[16] = {
+    //     0.05, 0.65, 0.45, 0.25,
+    //     0.7, 0.1, 0.3, 0.5,
+    //     0.55, 0.35, 0.15, 0.75,
+    //     0.4, 0.6, 0.8, 0.2
+    // };
+    // float dither_map[16] = {
+    //     1, 0, 0, 1,
+    //     0, 0, 0, 0,
+    //     0, 1, 1, 0,
+    //     1, 0, 0, 1
+    // };
+    int dither_width = 4;
+    int dither_height = 4;
+
+    float3 rgb = image[tid].xyz;
+    float3 cmy = 1.0 - rgb;
+    float dither_threshold = dither_map[((tid.y) % dither_height) * dither_width + ((tid.x) % dither_width)];
+
+    for (int i = 0; i < 3; i++) {
+        cmy[i] = cmy[i] >= dither_threshold ? 1.0 : 0.0;
+    }
+
+    image[tid] = float4(1.0 - cmy, 1.0);
 }
 
 bool cast_ray(int num_shapes,
