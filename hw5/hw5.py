@@ -10,15 +10,21 @@ import image
 from PIL import Image
 import os
 from . import hw5_scene
+from . import record
 import json
+
+FRAME_DT = 1.0 / 60.0
 
 def hw5_0(args):
     slang_device = spy.create_device()
     compute_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang')
     dither_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang', 'dither_pass')
-    # clear_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang', 'clear_buffers')
+    clear_shader = device.load_compute_shader(slang_device, 'hw5/hw5_0.slang', 'clear_buffers')
     img = buffer.create_texture_2d(slang_device, args.width, args.height)
     shadow_buffer = buffer.create_texture_2d(slang_device, args.width, args.height, num_channels=1)
+    depth_buffer = buffer.create_texture_2d(slang_device, args.width, args.height, num_channels=1)
+    normal_buffer = buffer.create_texture_2d(slang_device, args.width, args.height)
+    border_map = buffer.create_texture_2d(slang_device, args.width, args.height)
 
     bindings, scene, shapes = hw5_scene.upload_scene(
         args.scene, compute_shader.module, slang_device, use_bvh=True)
@@ -55,17 +61,23 @@ def hw5_0(args):
         return bindings
 
     def render(command_encoder, bindings, img):
-        # clear_shader.kernel.dispatch(
-        #     thread_count=[args.width, args.height, 1],
-        #     command_encoder=command_encoder,
-        #     shadow_buffer=shadow_buffer
-        # )
-        # command_encoder.global_barrier()
+        clear_shader.kernel.dispatch(
+            thread_count=[args.width, args.height, 1],
+            command_encoder=command_encoder,
+            shadow_buffer=shadow_buffer,
+            depth_buffer=depth_buffer,
+            normal_buffer=normal_buffer,
+            border_map=border_map
+        )
+        command_encoder.global_barrier()
         compute_shader.kernel.dispatch(
             thread_count=[args.width, args.height, 1],
             command_encoder=command_encoder,
             image=img,
             shadow_buffer=shadow_buffer,
+            depth_buffer=depth_buffer,
+            normal_buffer=normal_buffer,
+            border_map=border_map,
             **bindings,
         )
         command_encoder.global_barrier()
@@ -73,21 +85,30 @@ def hw5_0(args):
             thread_count=[args.width, args.height, 1],
             command_encoder=command_encoder,
             image=img,
-            shadow_buffer=shadow_buffer
+            shadow_buffer=shadow_buffer,
+            depth_buffer=depth_buffer,
+            normal_buffer=normal_buffer,
+            # border_color=bindings['border_color'],
+            border_map=border_map
         )
 
-    if args.output == None:
+    output = getattr(args, 'output', None)
+    if output == None:
         app = window.App(slang_device, img)
         app.run(bindings, render, update)
     else:
-        t = args.time % duration if \
-            hasattr(args, 'time') and duration > 0 else 0.0
-        update(t, bindings)
-        command_encoder = slang_device.create_command_encoder()
-        render(command_encoder, bindings, img)
-        submit_id = slang_device.submit_command_buffer(
-            command_encoder.finish()
-        )
-        # explicit synchronization
-        slang_device.wait_for_submit(submit_id)
-        image.save_png(args.output, img.to_numpy())
+        simulated_time = 0.0
+
+        def step(command_encoder):
+            nonlocal simulated_time
+            update(simulated_time, bindings)
+            simulated_time += FRAME_DT
+
+        def draw(command_encoder):
+            render(command_encoder, bindings, img)
+
+        record.record_hw5(
+            slang_device, img, step, draw, output,
+            duration=getattr(args, 'duration', 5.0),
+            fps=getattr(args, 'fps', 30),
+            dt=FRAME_DT)

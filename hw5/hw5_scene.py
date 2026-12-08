@@ -203,6 +203,7 @@ def upload_scene(filename, module, slang_device, use_bvh = False):
 
     background = scene.get('background', (0.5, 0.5, 0.5))
     global_light = scene.get('global_light', (0.0, 0.0, 0.0))
+    border_color = scene.get('border_color', (0.0, 0.0, 0.0))
 
     camera = {'cam_to_world': np.eye(4, dtype=np.float32),
               'fov_x': 90.0}
@@ -307,6 +308,7 @@ def upload_scene(filename, module, slang_device, use_bvh = False):
     bindings = {
         'background': spy.float3(background),
         'global_light': spy.float3(global_light),
+        'border_color': spy.float3(border_color),
         'camera': camera,
         'shapes': buffer.create_structured_buffer(
             slang_device, module.Shape, shapes),

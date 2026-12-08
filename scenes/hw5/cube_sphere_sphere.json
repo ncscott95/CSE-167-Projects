@@ -1,10 +1,15 @@
 {
   "background": [
+    0.7,
+    0.7,
+    0.7
+  ],
+  "global_light": [
     0.0,
     0.0,
     0.0
   ],
-  "global_light": [
+  "border_color": [
     0.0,
     0.0,
     0.0

@@ -3,8 +3,14 @@ import hw5_common;
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void clear_buffers(uint2 tid: SV_DispatchThreadID,
-                   RWTexture2D<float> shadow_buffer) {
+                   RWTexture2D<float> shadow_buffer,
+                   RWTexture2D<float> depth_buffer,
+                   RWTexture2D<float3> normal_buffer,
+                   RWTexture2D<float3> border_map) {
     shadow_buffer[tid] = 1.0;
+    depth_buffer[tid] = 1.0 / 0.0;
+    normal_buffer[tid] = float3(1.0 / 0.0);
+    border_map[tid] = float3(0.0);
 }
 
 [shader("compute")]
@@ -12,6 +18,7 @@ void clear_buffers(uint2 tid: SV_DispatchThreadID,
 void compute_main(uint2 tid: SV_DispatchThreadID,
                   uniform float3 background,
                   uniform float3 global_light,
+                  uniform float3 border_color,
                   uniform Camera camera,
                   StructuredBuffer<Shape> shapes,
                   uniform int num_shapes,
@@ -25,7 +32,10 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
                   uniform int num_lights,
                   uniform int max_depth,
                   RWTexture2D<float4> image,
-                  RWTexture2D<float> shadow_buffer) {
+                  RWTexture2D<float> shadow_buffer,
+                  RWTexture2D<float> depth_buffer,
+                  RWTexture2D<float3> normal_buffer,
+                  RWTexture2D<float3> border_map) {
     uint width, height;
     image.GetDimensions(width, height);
     if (tid.x >= width || tid.y >= height) {
@@ -67,15 +77,12 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
         float3 diff = closest_light.position - intersection;
         float3 l = diff / closest_light_dist;
 
-        // int shadow_smooth = 24;
-
         float3 up = all(l == float3(0.0, -1.0, 0.0)) ? float3(1.0, 0.0, 0.0) : float3(0.0, -1.0, 0.0);
         uint seed = tid.x;
         float rand = randFloat01(seed);
         seed += tid.y;
         rand = randFloat01(seed);
         float base_radius = 3;
-        // rand = randFloat01(seed);
         float noisy_radius = base_radius * sqrt(rand);
         rand = randFloat01(seed);
         float noisy_direction = 2 * PI * rand;
@@ -88,31 +95,8 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
         float3 noisy_l = noisy_diff / noisy_dist;
         shadow_buffer[tid] = cast_ray(num_shapes, shapes, spheres, meshes, vertices, vertex_normals, triangles, bvh_nodes, noisy_l, noisy_dist, min_shape, min_shape_idx, normal, intersection + noisy_l * EPSILON, false) ? 0 : 1;
 
-        // float shadow_sum = 0.0;
-        // for (int i = 0; i < shadow_smooth; i++) {
-        //     // seed = psuedorandom(seed, m);
-        //     // float noisy_radius = base_radius * sqrt(seed / m);
-        //     // seed = psuedorandom(seed, m);
-        //     // float noisy_direction = 2 * PI * seed / m;
-
-        //     // image[tid] = float4();
-        //     // return;
-
-        //     rand = randFloat01(seed);
-        //     float noisy_radius = base_radius * sqrt(rand);
-        //     rand = randFloat01(seed);
-        //     float noisy_direction = 2 * PI * rand;
-        //     float3 u = cross(l, up);
-        //     float3 v = cross(l, u);
-        //     float3 light_noise = u * noisy_radius * sin(noisy_direction) + v * noisy_radius * cos(noisy_direction);
-        //     float3 noisy_position = closest_light.position + light_noise;
-        //     float3 noisy_diff = noisy_position - intersection;
-        //     float noisy_dist = length(noisy_diff);
-        //     float3 noisy_l = noisy_diff / noisy_dist;
-        //     shadow_sum += cast_ray(num_shapes, shapes, spheres, meshes, vertices, vertex_normals, triangles, bvh_nodes, noisy_l, noisy_dist, min_shape, min_shape_idx, normal, intersection + noisy_l * EPSILON, false) ? 0 : 1;
-        // }
-
-        // float shadow_avg = shadow_sum / shadow_smooth;
+        depth_buffer[tid] = min_t;
+        normal_buffer[tid] = normal;
 
         float3 color;
 
@@ -122,6 +106,7 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
             float nl = dot(normal, l);
             float pos_nl = max(0, nl * (1 - light_extend) + light_extend);
             // pos_nl = 3 * pow(pos_nl, 2) - 2 * pow(pos_nl, 3);
+            border_map[tid] = max_color;
 
             color = lerp(min_color, max_color, pos_nl);
         }
@@ -132,7 +117,6 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
         image[tid] = float4(color, 1.0);
     } else {
         image[tid] = float4(background, 1.0);
-        shadow_buffer[tid] = 1.0;
     }
 }
 
@@ -140,7 +124,11 @@ void compute_main(uint2 tid: SV_DispatchThreadID,
 [numthreads(8, 8, 1)]
 void dither_pass(uint2 tid: SV_DispatchThreadID,
                  RWTexture2D<float4> image,
-                 RWTexture2D<float> shadow_buffer) {
+                 RWTexture2D<float> shadow_buffer,
+                 RWTexture2D<float> depth_buffer,
+                 RWTexture2D<float3> normal_buffer,
+                 uniform float3 border_color,
+                 RWTexture2D<float3> border_map) {
     uint width, height;
     image.GetDimensions(width, height);
     if (tid.x >= width || tid.y >= height) {
@@ -153,24 +141,6 @@ void dither_pass(uint2 tid: SV_DispatchThreadID,
         0.1458333333, 0.4791666667, 0.0625, 0.3958333333,
         0.6458333333, 0.3125, 0.5625, 0.2291666667
     };
-    // float dither_map[16] = {
-    //     0, 1, 0, 1,
-    //     1, 0, 1, 0,
-    //     0, 1, 0, 1,
-    //     1, 0, 1, 0
-    // };
-    // float dither_map[16] = {
-    //     0.05, 0.65, 0.45, 0.25,
-    //     0.7, 0.1, 0.3, 0.5,
-    //     0.55, 0.35, 0.15, 0.75,
-    //     0.4, 0.6, 0.8, 0.2
-    // };
-    // float dither_map[16] = {
-    //     1, 0, 0, 1,
-    //     0, 0, 0, 0,
-    //     0, 1, 1, 0,
-    //     1, 0, 0, 1
-    // };
     int dither_width = 4;
     int dither_height = 4;
 
@@ -182,8 +152,12 @@ void dither_pass(uint2 tid: SV_DispatchThreadID,
     float numerator = 0.0;
     float denominator = 0.0;
 
-    for (uint k = max(tid.x - kernel_rad, 0); k < min(tid.x + kernel_rad, width) + 1; k++) {
-        for (uint l = max(tid.y - kernel_rad, 0); l < min(tid.y + kernel_rad, height) + 1; l++) {
+    // old lower bound max(tid - kernel_rad, 0) broke because tid is uint2, so subtraction would underflow
+    uint x_start = tid.x >= kernel_rad ? tid.x - kernel_rad : 0;
+    uint y_start = tid.y >= kernel_rad ? tid.y - kernel_rad : 0;
+
+    for (uint k = x_start; k < min(tid.x + kernel_rad + 1, width); k++) {
+        for (uint l = y_start; l < min(tid.y + kernel_rad + 1, height); l++) {
             uint2 target = uint2(k, l);
             uint2 offset = tid - target;
             // shadow_buffer[tid] - shadow_buffer[target] should always be 0 or 1, does not need to be squared
@@ -195,9 +169,29 @@ void dither_pass(uint2 tid: SV_DispatchThreadID,
     }
 
     float shadow = numerator / denominator;
-
-
     float3 rgb = image[tid].xyz * shadow;
+    
+    float depth_border_threshold = 0.5;
+    float normal_border_threshold = 0.8;
+    for (int x = max(tid.x - 1, 0); x < min(tid.x + 1, width); x++) {
+        for (int y = max(tid.y - 1, 0); y < min(tid.y + 1, height); y++) {
+            uint2 other = uint2(x, y);
+            if (abs(depth_buffer[tid] - depth_buffer[other]) > depth_border_threshold ||
+                    dot(normal_buffer[tid], normal_buffer[other]) < normal_border_threshold) {
+                uint2 closer_index = depth_buffer[tid] < depth_buffer[other] ? tid : other;
+                rgb = border_map[closer_index];
+            }
+
+            // for debugging purposes
+            // if (abs(depth_buffer[tid] - depth_buffer[other]) > depth_border_threshold) {
+            //     rgb = float3(1.0, 0.0, 0.0);
+            // }
+            // if (dot(normal_buffer[tid], normal_buffer[other]) < normal_border_threshold) {
+            //     rgb = float3(0.0, 1.0, 0.0);
+            // }
+        }
+    }
+
     float3 cmy = 1.0 - rgb;
     float dither_threshold = dither_map[((tid.y) % dither_height) * dither_width + ((tid.x) % dither_width)];
 
